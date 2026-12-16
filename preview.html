@@ -18,19 +18,21 @@
   .a { background: #1e3b34; color: #eef0e8; border-radius: 14px; }
   .b { background: #ffd12e; color: #141414; border-radius: 0; }
   .c { background: #2a2438; color: #f3eee2; border-radius: 14px; outline: 1px solid #453d5a; }
-  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #141414; }
+  #back { display: none; position: fixed; top: 0; left: 0; right: 0; height: 44px; padding: 0 16px; background: #141414; color: #f7f4ec; font-size: 16px; font-weight: 700; text-align: center; }
+  iframe { position: fixed; top: 44px; left: 0; width: 100%; height: calc(100% - 44px); border: 0; display: none; background: #141414; }
   body.playing main { display: none; }
-  body.playing iframe { display: block; }
+  body.playing iframe, body.playing #back { display: block; }
 </style>
 </head>
 <body>
 <main>
   <h1>Навскидку</h1>
-  <p>Три варианта одного и того же стола. Чтобы вернуться к выбору, обнови страницу.</p>
+  <p>Три варианта одного и того же стола. Вернуться к выбору можно кнопкой вверху.</p>
   <button class="a" data-src="variants/a.html"><b>A. Касса букв</b><span>Картонные буквы на школьной доске: гласные красные, согласные синие.</span></button>
   <button class="b" data-src="variants/b.html"><b>B. Афиша</b><span>Два цветных поля и огромные буквы прямо на цвете.</span></button>
   <button class="c" data-src="variants/c.html"><b>C. Широкий стол</b><span>Телефон лежит длинной стороной к каждому, фишки в один ряд.</span></button>
 </main>
+<button id="back" type="button">К выбору варианта</button>
 <iframe id="game" title="Игра"></iframe>
 <script>
   for (const button of document.querySelectorAll('button[data-src]')) {
@@ -39,6 +41,10 @@
       document.body.classList.add('playing');
     });
   }
+  document.getElementById('back').addEventListener('click', function () {
+    document.body.classList.remove('playing');
+    document.getElementById('game').src = 'about:blank';
+  });
 </script>
 </body>
 </html>
