@@ -219,6 +219,13 @@ export function createTable(root, o) {
   }
 
   function renderBars(game, st) {
+    // A new play must immediately expose the full challenge window.
+    if (st.owner >= 0) {
+      for (const bar of el.querySelectorAll('.noting')) {
+        bar.classList.remove('noting');
+        bar.querySelector('.note').hidden = true;
+      }
+    }
     const open = game.phase === 'play';
     if (duel) {
       seats.forEach((u, seat) => {

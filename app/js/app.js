@@ -252,15 +252,14 @@ function restore(saved) {
   if (!saved) { show('cover'); return; }
   begin(saved.mode, saved.players, saved.deck, saved.game);
   const game = saved.game;
-  // The challenge window did not survive the reload: the play stands.
-  const result = game.pending ? game.settle() : game.phase;
-  show(null);
-  if (game.phase === 'play') {
-    commit({ theme: result === 'theme' });
-  } else {
-    commit();
-    show('result');
+  if (game.pending) {
+    const owner = game.pending.player;
+    S.locked = game.played.length >= game.perTheme || game.players[owner].hand.length === 0;
+    startWindow(owner, 0, false);
   }
+  show(null);
+  commit({ theme: game.phase === 'play' });
+  if (game.phase !== 'play') show('result');
 }
 
 function nextRound() {

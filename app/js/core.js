@@ -153,7 +153,11 @@ export function createGame(options, snapshot) {
       game.round = 0;
       game.winners = [];
     }
-    draw = shuffle(buildCards(deck.letters), rng);
+    // The new draw pile already contains every letter on the old table.
+    game.played = [];
+    byId.clear();
+    for (const card of allCards) byId.set(card.id, card);
+    draw = shuffle(allCards.slice(), rng);
     discard = [];
     for (const p of game.players) {
       p.hand = [];
@@ -301,7 +305,17 @@ export function createGame(options, snapshot) {
     }
     if (!Array.isArray(s.draw) || !Array.isArray(s.discard)) return null;
     draw = s.draw.map(take);
-    discard = s.discard.map(take);
+    // Older rounds started with the previous table duplicated at the
+    // front of the discard pile. Repair only that prefix, never the hands.
+    let first = 0;
+    if (s.round > 1 && s.extraDecks === 0 && Array.isArray(s.discard)) {
+      const surplus = used.size + s.discard.length - allCards.length;
+      if (surplus > 0 && surplus <= s.perTheme) {
+        const rest = new Set(s.discard.slice(surplus));
+        if (s.discard.slice(0, surplus).every(id => used.has(id) || rest.has(id))) first = surplus;
+      }
+    }
+    discard = s.discard.slice(first).map(take);
 
     if (s.lastRound) {
       const lr = s.lastRound;

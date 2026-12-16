@@ -185,3 +185,38 @@ test('cards carry the vowel mark from the deck', () => {
   assert.ok(cards.find((c) => c.letter === 'А').vowel);
   assert.ok(!cards.find((c) => c.letter === 'К').vowel);
 });
+
+test('new rounds restore cleanly and old saves with a duplicated table are recoverable', () => {
+  for (const deck of decks) {
+    for (const players of [2, 7]) {
+      const options = { deck, players, rng: seededRng(9) };
+      const game = createGame(options);
+      game.startRound();
+      while (game.phase === 'play') {
+        game.play(0, game.players[0].hand[0].id);
+        game.settle();
+      }
+      const oldTable = game.snapshot().played.map(p => p.card);
+      game.startRound();
+      assert.deepEqual(game.snapshot().discard, []);
+      game.play(1, game.players[1].hand[0].id);
+      game.settle();
+      game.skipTheme();
+      const saved = game.snapshot();
+      assert.deepEqual(createGame(options, saved).snapshot(), saved);
+      const legacy = { ...saved, discard: [...oldTable, ...saved.discard] };
+      assert.deepEqual(createGame(options, legacy).snapshot(), saved);
+      assert.equal(createGame(options, { ...legacy, discard: [999999, ...saved.discard] }), null);
+    }
+  }
+});
+
+test('a restored final play can still be challenged before scoring', () => {
+  const game = newGame(5);
+  game.startRound();
+  while (game.players[0].hand.length) game.play(0, game.players[0].hand[0].id);
+  const restored = createGame({ players: 2, deck: ru }, game.snapshot());
+  assert.ok(restored.reject());
+  assert.equal(restored.players[0].hand.length, 2);
+  assert.equal(restored.phase, 'play');
+});
