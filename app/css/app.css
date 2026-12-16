@@ -28,17 +28,16 @@ html, body {
 body::after { /* the vignette is the only texture */
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
   background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, .28) 100%);
+  mask-image: linear-gradient(to bottom,
+    transparent, rgb(0 0 0 / 15%) 5%, rgb(0 0 0 / 50%) 10%, rgb(0 0 0 / 85%) 15%,
+    black 20% 80%,
+    rgb(0 0 0 / 85%) 85%, rgb(0 0 0 / 50%) 90%, rgb(0 0 0 / 15%) 95%, transparent);
 }
-/* Ease the vignette into the plain board at both ends. WebKit may
-   already leave the bottom safe area outside the viewport. */
-@media (display-mode: standalone) and (orientation: portrait) {
+/* Standalone WebKit may already leave the bottom safe area outside the viewport. */
+@media (display-mode: standalone) {
   body::after {
     top: var(--e-t);
     bottom: max(0px, calc(var(--e-t) - var(--screen-gap, 0px)));
-    mask-image: linear-gradient(to bottom,
-      transparent, rgb(0 0 0 / 15%) 5%, rgb(0 0 0 / 50%) 10%, rgb(0 0 0 / 85%) 15%,
-      black 20% 80%,
-      rgb(0 0 0 / 85%) 85%, rgb(0 0 0 / 50%) 90%, rgb(0 0 0 / 15%) 95%, transparent);
   }
 }
 button { font-family: inherit; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
