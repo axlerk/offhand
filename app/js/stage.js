@@ -4,6 +4,7 @@
 export function layoutStage(stage) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  document.documentElement.style.setProperty('--screen-gap', Math.max(0, window.screen.height - vh) + 'px');
   const land = vw > vh;
   const W = Math.min(vw, vh);
   const H = Math.max(vw, vh);
