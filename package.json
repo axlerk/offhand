@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "build": "node scripts/build.js",
+    "build:ci": "npm test && npm run build"
   }
 }

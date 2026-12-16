@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#1E3B34"/>
+  <rect x="136" y="106" width="240" height="300" rx="20" fill="#FBF8EE"/>
+  <rect x="152" y="122" width="208" height="268" rx="10" fill="none" stroke="#1F4E9C" stroke-opacity=".5" stroke-width="3"/>
+  <!-- Cyrillic En drawn as strokes, so no font is needed -->
+  <g stroke="#1F4E9C" stroke-width="30" stroke-linecap="round" fill="none">
+    <path d="M205 166V288"/>
+    <path d="M307 166V288"/>
+    <path d="M205 227H307"/>
+  </g>
+  <g fill="#1F4E9C">
+    <circle cx="224" cy="346" r="11"/>
+    <circle cx="256" cy="346" r="11"/>
+    <circle cx="288" cy="346" r="11"/>
+  </g>
+</svg>

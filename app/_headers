@@ -1,0 +1,21 @@
+# Headers for the static files (Workers Static Assets).
+# The game loads nothing from other sites. cloudflareinsights.com is Cloudflare
+# Web Analytics, which the zone injects into HTML pages (beacon script and its
+# reporting endpoint). COOP same-origin: a page from another site that opens or
+# is opened by this one gets no handle to it. CORP same-origin: other sites
+# cannot load these files.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Cache-Control: no-cache
+
+# The service worker must always be revalidated so new versions are picked up.
+/sw.js
+  ! Cache-Control
+  Cache-Control: no-cache

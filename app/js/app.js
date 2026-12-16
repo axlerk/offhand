@@ -1,0 +1,369 @@
+// Navskidku: the controller. Screens, saved game, the challenge window.
+import { createGame, seededRng } from './core.js';
+import { decks } from './decks/index.js';
+import { pickLanguage } from './i18n/index.js';
+import { isLocalHost } from './dom.js';
+import { layoutStage } from './stage.js';
+import { createTable } from './table.js';
+import { coverScreen, setupScreen, rulesScreen, menuScreen, resultScreen } from './screens.js';
+import { readSave, writeSave, clearSave } from './store.js';
+import { runDebugState } from './debug.js';
+
+const WINDOW_MS = 4000;
+
+const lang = pickLanguage(navigator.languages);
+const params = new URLSearchParams(location.search);
+const debugOn = isLocalHost();
+const seedParam = debugOn ? params.get('seed') : null;
+const stateParam = debugOn ? params.get('state') : null;
+const rng = seedParam !== null && seedParam !== '' && !isNaN(Number(seedParam))
+  ? seededRng(Number(seedParam)) : undefined;
+
+document.documentElement.lang = lang.id;
+document.title = lang.title;
+
+const stage = document.getElementById('stage');
+const tableRoot = document.getElementById('table');
+const overlayRoot = document.getElementById('overlay');
+
+const S = {
+  mode: null,       // 'duel' | 'party'
+  players: 0,
+  deck: null,
+  game: null,
+  table: null,
+  screen: 'cover',
+  locked: false,    // tiles are locked until the window ends
+  rulesBack: 'cover',
+  setupCount: 3,
+  setupDeck: null,
+};
+
+// ---------- The challenge window ----------
+const win = { owner: -1, elapsed: 0, t0: 0, timer: null, paused: false, frozen: false };
+
+function runWindow() {
+  win.t0 = performance.now();
+  win.paused = false;
+  clearTimeout(win.timer);
+  win.timer = setTimeout(endWindow, Math.max(0, WINDOW_MS - win.elapsed));
+  if (S.table) S.table.playDrain();
+}
+
+function pauseWindow() {
+  if (win.owner < 0 || win.paused) return;
+  win.elapsed += performance.now() - win.t0;
+  clearTimeout(win.timer);
+  win.timer = null;
+  win.paused = true;
+  if (S.table) S.table.pauseDrain();
+}
+
+function resumeWindow() {
+  if (win.owner < 0 || !win.paused || win.frozen) return;
+  runWindow();
+}
+
+function closeWindow() {
+  clearTimeout(win.timer);
+  win.timer = null;
+  win.owner = -1;
+  win.elapsed = 0;
+  win.paused = false;
+  win.frozen = false;
+  if (S.table) S.table.clearDrain();
+}
+
+// frozen: review states keep the window open and still.
+function startWindow(owner, elapsed, frozen) {
+  win.owner = owner;
+  win.elapsed = elapsed || 0;
+  win.frozen = !!frozen;
+  S.table.startDrain(owner, WINDOW_MS, win.elapsed, !!frozen);
+  if (frozen) {
+    win.paused = true;
+    clearTimeout(win.timer);
+  } else {
+    runWindow();
+  }
+}
+
+function endWindow() {
+  win.timer = null;
+  const result = S.game.settle();
+  closeWindow();
+  S.locked = false;
+  handle(result);
+}
+
+function handle(result) {
+  if (result === 'roundEnd' || result === 'gameEnd') {
+    commit();
+    show('result');
+  } else {
+    commit({ theme: result === 'theme' });
+  }
+}
+
+// ---------- Saving and drawing ----------
+let saving = !stateParam;
+
+function save() {
+  if (saving && S.game) writeSave(S.mode, S.players, S.deck.id, S.game.snapshot());
+}
+
+function uiState() {
+  return { owner: win.owner, locked: S.locked };
+}
+
+function commit(opts) {
+  if (S.table) {
+    S.table.update(S.game, uiState(), opts);
+  }
+  save();
+}
+
+// ---------- Screens ----------
+function standalone() {
+  return navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+}
+
+function defaultDeck() {
+  return decks.find((d) => d.id === lang.id) || decks[0];
+}
+
+function buildOverlay(name) {
+  switch (name) {
+    case 'cover': {
+      const saved = readSave(decks, rng);
+      return coverScreen({
+        lang,
+        deck: defaultDeck(),
+        hasSave: !!saved,
+        standalone: standalone(),
+        onResume: resumeSaved,
+        onDuel: () => startNew('duel', 2, defaultDeck()),
+        onParty: () => { S.setupDeck = S.setupDeck || defaultDeck(); show('setup'); },
+        onRules: () => { S.rulesBack = 'cover'; show('rules'); },
+      });
+    }
+    case 'setup':
+      return setupScreen({
+        lang,
+        decks,
+        deck: S.setupDeck,
+        count: S.setupCount,
+        onCount: (n) => { S.setupCount = n; },
+        onDeck: (d) => { S.setupDeck = d; },
+        onStart: () => startNew('party', S.setupCount, S.setupDeck),
+        onBack: () => show('cover'),
+      });
+    case 'rules':
+      return rulesScreen({ lang, onClose: () => show(S.rulesBack) });
+    case 'menu':
+      return menuScreen({
+        lang,
+        onResume: () => { resumeWindow(); show(null); },
+        onRules: () => { S.rulesBack = 'menu'; show('rules'); },
+        onQuit: quit,
+      });
+    case 'result':
+      return resultScreen({ lang, mode: S.mode, game: S.game, onNext: nextRound, onHome: goHome });
+    default:
+      return null;
+  }
+}
+
+function show(name) {
+  S.screen = name;
+  const built = name ? buildOverlay(name) : null;
+  if (built) overlayRoot.replaceChildren(built); else overlayRoot.replaceChildren();
+  overlayRoot.hidden = !built;
+  tableRoot.hidden = !S.game || name === 'cover' || name === 'setup';
+  tableRoot.inert = !!name;
+  if (!tableRoot.hidden && S.table) S.table.fit();
+  if (S.game) wake(); else unwake();
+}
+
+// ---------- Game flow ----------
+function buildTable() {
+  if (S.table) S.table.destroy();
+  S.table = createTable(tableRoot, {
+    mode: S.mode,
+    count: S.players,
+    lang,
+    handlers: {
+      tile: onTile,
+      reject: onReject,
+      pass: onPass,
+      skip: onSkip,
+      menu: onMenu,
+    },
+  });
+}
+
+function begin(mode, players, deck, game) {
+  closeWindow();
+  S.mode = mode;
+  S.players = players;
+  S.deck = deck;
+  S.game = game;
+  S.locked = false;
+  tableRoot.hidden = false;
+  buildTable();
+}
+
+function startNew(mode, players, deck) {
+  const game = createGame({ players, deck, rng });
+  begin(mode, players, deck, game);
+  game.startRound();
+  show(null);
+  commit({ theme: true });
+}
+
+function resumeSaved() {
+  const saved = readSave(decks, rng);
+  if (!saved) { show('cover'); return; }
+  begin(saved.mode, saved.players, saved.deck, saved.game);
+  const game = saved.game;
+  // The challenge window did not survive the reload: the play stands.
+  const result = game.pending ? game.settle() : game.phase;
+  show(null);
+  if (game.phase === 'play') {
+    commit({ theme: result === 'theme' });
+  } else {
+    commit();
+    show('result');
+  }
+}
+
+function nextRound() {
+  if (S.game.phase !== 'roundEnd' && S.game.phase !== 'gameEnd') return;
+  closeWindow();
+  S.table.resetTiles();
+  S.game.startRound();
+  S.locked = false;
+  show(null);
+  commit({ theme: true });
+}
+
+function clearGame() {
+  closeWindow();
+  if (S.table) { S.table.destroy(); S.table = null; }
+  S.game = null;
+  clearSave();
+}
+
+function goHome() {
+  clearGame();
+  show('cover');
+}
+
+function quit() {
+  clearGame();
+  show('cover');
+}
+
+function onMenu() {
+  pauseWindow();
+  show('menu');
+}
+
+function onTile(seat, id) {
+  const game = S.game;
+  if (S.locked || game.phase !== 'play' || S.screen) return;
+  const rect = S.table.tileRect(id);
+  const card = game.play(seat, id);
+  if (!card) return;
+  S.locked = game.played.length >= game.perTheme || game.players[seat].hand.length === 0;
+  win.owner = seat;
+  commit({ fly: rect ? { id: card.id, rect } : null });
+  startWindow(seat, 0, false);
+}
+
+// seat: the seat that tapped in a duel; -1 for anyone in a party.
+function onReject(seat) {
+  const game = S.game;
+  if (win.owner < 0 || game.phase !== 'play' || S.screen) return;
+  if (S.mode === 'duel' && seat === win.owner) return;
+  const rect = S.table.lastSlotRect();
+  const r = game.reject();
+  if (!r) return;
+  closeWindow();
+  S.locked = false;
+  commit({ back: rect ? { id: r.card.id, rect } : null, pop: r.penalty.id });
+  S.table.note(r.player);
+}
+
+function onPass(seat) {
+  const game = S.game;
+  if (game.phase !== 'play' || win.owner >= 0 || S.screen) return;
+  const changed = game.setPass(seat, !game.players[seat].pass);
+  commit({ theme: changed });
+}
+
+function onSkip() {
+  const game = S.game;
+  if (game.phase !== 'play' || win.owner >= 0 || S.screen) return;
+  if (game.skipTheme()) commit({ theme: true });
+}
+
+// ---------- Keeping the screen awake ----------
+let lock = null;
+
+async function wake() {
+  if (!('wakeLock' in navigator) || lock || document.visibilityState !== 'visible') return;
+  try {
+    const sentinel = await navigator.wakeLock.request('screen');
+    lock = sentinel;
+    sentinel.addEventListener('release', () => { if (lock === sentinel) lock = null; });
+  } catch (error) { /* not allowed or not supported */ }
+}
+
+function unwake() {
+  const l = lock;
+  lock = null;
+  try { if (l) l.release(); } catch (error) { /* already released */ }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S.game) wake();
+});
+
+// ---------- Layout ----------
+function relayout() {
+  layoutStage(stage);
+  if (S.table && !tableRoot.hidden) S.table.fit();
+}
+
+window.addEventListener('resize', relayout);
+window.addEventListener('orientationchange', relayout);
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- Start ----------
+layoutStage(stage);
+S.setupDeck = defaultDeck();
+
+if (stateParam) {
+  const api = {
+    lang,
+    decks,
+    rng,
+    S,
+    begin,
+    show,
+    commit,
+    startWindow,
+    openSetup: () => show('setup'),
+    openRules: () => { S.rulesBack = 'cover'; show('rules'); },
+    openMenu: onMenu,
+  };
+  if (!runDebugState(stateParam, api)) show('cover');
+} else {
+  show('cover');
+}
+
+if ('serviceWorker' in navigator && !isLocalHost()) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
+}
