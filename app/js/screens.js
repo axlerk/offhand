@@ -24,7 +24,7 @@ export function coverScreen(o) {
     ch === ' ' ? h('span', 'gap') : letterCard(ch, isVowel(o.deck, ch))));
   const stack = h('div', 'stack');
   if (o.hasSave) {
-    const resume = button('btn big', t.cover.resume);
+    const resume = button('btn big', t.cover.resume + (o.lockedSave ? ' 🔒 AR' : ''));
     bind(resume, o.onResume);
     stack.append(resume);
   }
@@ -39,7 +39,21 @@ export function coverScreen(o) {
     choice(t.cover.party, t.cover.partyHint, o.onParty));
   const rules = button('btn quiet', t.cover.rules);
   bind(rules, o.onRules);
-  stack.append(rules);
+  if (t.id === 'es') {
+    const actions = h('div', 'cover-actions');
+    const alternate = button('btn small', 'Argentina 🔒');
+    const select = (enabled) => {
+      alternate.classList.toggle('on', enabled);
+      alternate.setAttribute('aria-pressed', String(enabled));
+      o.onArgentina(enabled);
+    };
+    select(o.argentina);
+    bind(alternate, () => select(!alternate.classList.contains('on')));
+    actions.append(rules, alternate);
+    stack.append(actions);
+  } else {
+    stack.append(rules);
+  }
   box.append(brand, h('p', 'lead', t.cover.lead), stack);
   root.append(box);
   if (o.languages.length > 1) {

@@ -19,3 +19,6 @@
 /sw.js
   ! Cache-Control
   Cache-Control: no-cache
+
+/js/decks/es-ar.bin
+  X-Robots-Tag: noindex, nofollow, nosnippet

@@ -39,7 +39,7 @@ state (`app/js/debug.js` lists them) and `?seed=<n>` fixes the shuffle; neither 
 
 A language is two files with the same `id`, and choosing it on the cover selects both.
 
-1. `app/js/decks/<id>.js`: the letter cards (`letter`, `weight` 1 to 3, `count`, `vowel`) and the themes, 42
+1. `app/js/decks/<id>.js`: the letter cards (`letter`, `weight` 1 to 3, `count`, `vowel`) and the themes, 60
    characters at most. The easier a letter is to start a word with, the higher its weight and count. Add the file
    to `app/js/decks/index.js`.
 2. `app/js/i18n/<id>.js`: copy `en.js`, translate it, add it to `app/js/i18n/index.js`.
@@ -55,3 +55,15 @@ previous version. By hand: `npm run deploy`. The Worker serves `dist/` as static
 (`wrangler.toml`); response headers, including the CSP, come from `app/_headers`.
 
 Measurements and checks are recorded in [docs/audit.md](docs/audit.md).
+
+## Argentine Spanish deck
+
+Select Español and toggle Argentina 🔒 on the cover. Starting or restoring this deck requires
+the password. The offline cache contains the encrypted file. Saves use theme indices, so keep
+the theme order stable when updating the deck. Anyone can download the ciphertext and try
+passwords offline. Use a long random password and keep a separate backup.
+
+The local directory `private/` is ignored by Git. It holds the original TSV, converted
+`es-ar.js` module and `password.txt`. Run `node scripts/pack-deck.js` after editing the
+module or changing the password, then `npm run build:ci`. Only the encrypted
+`app/js/decks/es-ar.bin` is needed for a normal build. Serve only app/ or dist/.

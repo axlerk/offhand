@@ -249,7 +249,7 @@ export function createTable(root, o) {
     const sw = H <= 740 ? 56 : 62;
     el.style.setProperty('--sw', sw + 'px');
     el.style.setProperty('--sh', sw * RATIO + 'px');
-    el.style.setProperty('--tfs', Math.max(22, Math.min(30, H * 0.034)) + 'px');
+    let fontSize = Math.max(22, Math.min(30, H * 0.034));
     seats.forEach((u, seat) => {
       const n = game.players[seat].hand.length;
       let tw = tw1;
@@ -267,6 +267,11 @@ export function createTable(root, o) {
       u.hand.style.setProperty('--dot', (tw >= 56 ? 5 : 4) + 'px');
       u.hand.style.minHeight = tw1 * RATIO + 'px';
     });
+    el.style.setProperty('--tfs', fontSize + 'px');
+    while (themeEls.some(t => t.scrollHeight > t.clientHeight + 1) && fontSize > 14) {
+      fontSize -= 1;
+      el.style.setProperty('--tfs', fontSize + 'px');
+    }
   }
 
   function fitParty(game) {
@@ -277,7 +282,7 @@ export function createTable(root, o) {
     let fs = 28;
     partyTheme.style.height = maxLines * 28 * 1.14 + 'px';
     partyTheme.style.fontSize = fs + 'px';
-    while (partyTheme.scrollHeight > partyTheme.clientHeight + 1 && fs > 20) {
+    while (partyTheme.scrollHeight > partyTheme.clientHeight + 1 && fs > 14) {
       fs -= 2;
       partyTheme.style.fontSize = fs + 'px';
     }

@@ -1,3 +1,4 @@
+import { lockedId, requestDeck } from './locked.js';
 // Offhand: the controller. Screens, saved game, the challenge window.
 import { createGame, seededRng } from './core.js';
 import { decks } from './decks/index.js';
@@ -111,7 +112,7 @@ function handle(result) {
 let saving = !stateParam;
 
 function save() {
-  if (saving && S.game) writeSave(S.mode, S.players, S.deck.id, S.game.snapshot());
+  if (saving && S.game) writeSave(S.mode, S.players, S.deck, S.game.snapshot());
 }
 
 function uiState() {
@@ -145,8 +146,13 @@ function buildOverlay(name) {
         deck: defaultDeck(),
         hasSave: !!saved,
         standalone: standalone(),
+        lockedSave: saved?.locked,
+        argentina: S.setupDeck.id === lockedId,
+        onArgentina: (enabled) => {
+          S.setupDeck = enabled ? { id: lockedId } : defaultDeck();
+        },
         onResume: resumeSaved,
-        onDuel: () => startNew('duel', 2, defaultDeck()),
+        onDuel: () => startNew('duel', 2, S.setupDeck),
         onParty: () => { S.setupDeck = S.setupDeck || defaultDeck(); show('setup'); },
         onRules: () => { S.rulesBack = 'cover'; show('rules'); },
       });
@@ -218,6 +224,14 @@ function begin(mode, players, deck, game) {
 }
 
 function startNew(mode, players, deck) {
+  if (deck.id === lockedId) {
+    requestDeck(unlocked => startGame(mode, players, unlocked));
+  } else {
+    startGame(mode, players, deck);
+  }
+}
+
+function startGame(mode, players, deck) {
   const game = createGame({ players, deck, rng });
   begin(mode, players, deck, game);
   game.startRound();
@@ -227,6 +241,14 @@ function startNew(mode, players, deck) {
 
 function resumeSaved() {
   const saved = readSave(decks, rng);
+  if (saved?.locked) {
+    requestDeck(deck => restore(readSave([...decks, deck], rng)));
+  } else {
+    restore(saved);
+  }
+}
+
+function restore(saved) {
   if (!saved) { show('cover'); return; }
   begin(saved.mode, saved.players, saved.deck, saved.game);
   const game = saved.game;
@@ -255,6 +277,7 @@ function clearGame() {
   closeWindow();
   if (S.table) { S.table.destroy(); S.table = null; }
   S.game = null;
+  S.deck = null;
   clearSave();
 }
 

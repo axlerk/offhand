@@ -59,7 +59,7 @@ export function validateDeck(deck) {
     if (new Set(deck.themes).size !== deck.themes.length) problems.push('themes: duplicates');
     for (const theme of deck.themes) {
       if (typeof theme !== 'string' || !theme.trim()) problems.push('themes: empty entry');
-      else if (theme.length > 42) problems.push('theme too long (42 max): ' + theme);
+      else if (theme.length > 60) problems.push('theme too long (60 max): ' + theme);
     }
   }
   return problems;

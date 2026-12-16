@@ -273,3 +273,11 @@ button.tile:disabled { opacity: .5; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .tile, .btn { transition: none; }
 }
+
+.cover-actions { display: flex; align-items: center; gap: 8px; }
+.cover-actions .btn { padding: 0 10px; }
+.unlock { background: var(--board); color: var(--chalk); border: 1px solid; border-radius: 20px; padding: 24px; }
+.unlock::backdrop { background: rgb(0 0 0 / 60%); }
+.unlock h2 { margin: 0; }
+.unlock input { font: 18px var(--font); padding: 10px; border-radius: 8px; width: 100%; user-select: text; }
+.unlock [role=alert] { color: var(--yellow); }
