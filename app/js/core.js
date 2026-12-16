@@ -71,7 +71,7 @@ function isCard(card, byId) {
   return card && Number.isInteger(card.id) && byId.has(card.id);
 }
 
-// options: { players: number, deck, handSize, perTheme, target, rng }
+// options: { players: number, deck, handSize, perTheme, target, rng, history }
 // snapshot: optional result of an earlier game.snapshot(); createGame returns
 // null when it does not fit the deck or is malformed.
 export function createGame(options, snapshot) {
@@ -96,8 +96,9 @@ export function createGame(options, snapshot) {
   };
   for (let i = 0; i < options.players; i++) game.players.push({ hand: [], score: 0, pass: false });
 
-  let themes = shuffle(deck.themes.slice(), rng);
-  let themeIndex = -1;
+  const history = options.history;
+  let themes = history ? history.themes.slice() : shuffle(deck.themes.slice(), rng);
+  let themeIndex = history ? history.themeIndex : -1;
   let draw = [];
   let discard = [];
 
@@ -126,7 +127,12 @@ export function createGame(options, snapshot) {
     game.pending = null;
     themeIndex++;
     if (themeIndex >= themes.length) {
-      themes = shuffle(themes, rng);
+      // Keep the most recent fifth in the back half. Mixing the whole back
+      // half lets different themes become the recent ones on the next pass.
+      const recent = themes.splice(-Math.ceil(themes.length / 5));
+      shuffle(themes, rng);
+      const back = themes.splice(Math.floor(deck.themes.length / 2));
+      themes.push(...shuffle(back.concat(recent), rng));
       themeIndex = 0;
     }
     game.theme = themes[themeIndex];

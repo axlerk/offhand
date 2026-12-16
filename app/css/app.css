@@ -292,3 +292,4 @@ button.tile:disabled { opacity: .5; cursor: default; }
 .unlock h2 { margin: 0; }
 .unlock input { font: 18px var(--font); padding: 10px; border-radius: 8px; width: 100%; user-select: text; }
 .unlock [role=alert] { color: var(--yellow); }
+.cover .resume { border-color: var(--yellow); color: var(--yellow); }

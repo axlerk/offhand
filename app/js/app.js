@@ -7,7 +7,7 @@ import { isLocalHost } from './dom.js';
 import { layoutStage } from './stage.js';
 import { createTable } from './table.js';
 import { coverScreen, setupScreen, rulesScreen, menuScreen, resultScreen } from './screens.js';
-import { readSave, writeSave, clearSave, readLanguage, writeLanguage } from './store.js';
+import { openSlot, readLanguage, writeLanguage } from './store.js';
 import { runDebugState } from './debug.js';
 
 const WINDOW_MS = 4000;
@@ -109,10 +109,16 @@ function handle(result) {
 }
 
 // ---------- Saving and drawing ----------
-let saving = !stateParam;
+const saving = !stateParam;
+let slot = null;
+let saveStatus = 'ok';
 
-function save() {
-  if (saving && S.game) writeSave(S.mode, S.players, S.deck, S.game.snapshot());
+function save(finish = false) {
+  if (!saving || !S.game) return true;
+  const status = slot.write(S.mode, S.players, S.game.snapshot(), finish);
+  if (status !== 'ok' && status !== saveStatus) window.alert(lang.menu[status]);
+  saveStatus = status;
+  return status === 'ok';
 }
 
 function uiState() {
@@ -138,22 +144,23 @@ function defaultDeck() {
 function buildOverlay(name) {
   switch (name) {
     case 'cover': {
-      const saved = readSave(decks, rng);
+      const { saved } = openSlot(S.setupDeck);
       return coverScreen({
         lang,
         languages,
         onLanguage: (id) => { writeLanguage(id); location.reload(); },
         deck: defaultDeck(),
-        hasSave: !!saved,
+        saved,
         standalone: standalone(),
-        lockedSave: saved?.locked,
+        hasArgentina: lang.id === 'es' && !!openSlot({ id: lockedId }).saved,
         argentina: S.setupDeck.id === lockedId,
         onArgentina: (enabled) => {
           S.setupDeck = enabled ? { id: lockedId } : defaultDeck();
+          show('cover');
         },
         onResume: resumeSaved,
         onDuel: () => startNew('duel', 2, S.setupDeck),
-        onParty: () => { S.setupDeck = S.setupDeck || defaultDeck(); show('setup'); },
+        onParty: () => show('setup'),
         onRules: () => { S.rulesBack = 'cover'; show('rules'); },
       });
     }
@@ -175,7 +182,8 @@ function buildOverlay(name) {
         lang,
         onResume: () => { resumeWindow(); show(null); },
         onRules: () => { S.rulesBack = 'menu'; show('rules'); },
-        onQuit: quit,
+        onLeave: () => { if (save() || window.confirm(lang.menu.leaveAnyway)) leaveTable(); },
+        onQuit: goHome,
       });
     case 'result':
       return resultScreen({ lang, mode: S.mode, game: S.game, onNext: nextRound, onHome: goHome });
@@ -232,7 +240,12 @@ function startNew(mode, players, deck) {
 }
 
 function startGame(mode, players, deck) {
-  const game = createGame({ players, deck, rng });
+  const next = openSlot(deck);
+  if (saving && next.saved && !next.saved.finished && !window.confirm(lang.cover.replace)) return;
+  slot = next;
+  saveStatus = 'ok';
+  const history = saving ? slot.history : null;
+  const game = createGame({ players, deck, rng, history });
   begin(mode, players, deck, game);
   game.startRound();
   show(null);
@@ -240,16 +253,15 @@ function startGame(mode, players, deck) {
 }
 
 function resumeSaved() {
-  const saved = readSave(decks, rng);
-  if (saved?.locked) {
-    requestDeck(deck => restore(readSave([...decks, deck], rng)));
-  } else {
-    restore(saved);
-  }
+  if (S.setupDeck.id === lockedId) requestDeck(restore);
+  else restore(S.setupDeck);
 }
 
-function restore(saved) {
-  if (!saved) { show('cover'); return; }
+function restore(deck) {
+  slot = openSlot(deck, rng);
+  saveStatus = 'ok';
+  const { saved } = slot;
+  if (!saved) { window.alert(lang.cover.invalid); show('cover'); return; }
   begin(saved.mode, saved.players, saved.deck, saved.game);
   const game = saved.game;
   if (game.pending) {
@@ -272,23 +284,22 @@ function nextRound() {
   commit({ theme: true });
 }
 
-function clearGame() {
+function leaveTable() {
   closeWindow();
   if (S.table) { S.table.destroy(); S.table = null; }
   S.game = null;
   S.deck = null;
-  clearSave();
+  slot = null;
+  show('cover');
 }
 
 function goHome() {
-  clearGame();
-  show('cover');
+  if (save(true) || window.confirm(lang.menu.leaveAnyway)) leaveTable();
 }
 
-function quit() {
-  clearGame();
-  show('cover');
-}
+window.addEventListener('storage', (event) => {
+  if (S.screen === 'cover' && !document.querySelector('dialog[open]')) show('cover');
+});
 
 function onMenu() {
   pauseWindow();

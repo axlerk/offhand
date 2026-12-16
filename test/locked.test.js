@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createGame, validateDeck, buildCards } from '../app/js/core.js';
-import { decks, deckById } from '../app/js/decks/index.js';
+import { deckById } from '../app/js/decks/index.js';
 import { decryptDeck, lockedId } from '../app/js/locked.js';
-import { writeSave, readSave } from '../app/js/store.js';
+import { openSlot } from '../app/js/store.js';
 
 const bytes = readFileSync('app/js/decks/es-ar.bin');
 
@@ -26,7 +26,7 @@ test('local import matches all TSV cards', { skip: !existsSync('private/cards.ts
 test('only private saves require unlocking and omit theme text', () => {
   const storage = new Map();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-    setItem: (k, v) => storage.set(k, v), getItem: k => storage.get(k), removeItem: k => storage.delete(k),
+    setItem: (k, v) => storage.set(k, v), getItem: k => storage.get(k) ?? null, removeItem: k => storage.delete(k),
   } });
   const es = deckById('es');
   const locked = { ...es, id: lockedId };
@@ -34,12 +34,14 @@ test('only private saves require unlocking and omit theme text', () => {
     for (const players of [2, 7]) {
       const game = createGame({ deck, players });
       game.startRound();
-      writeSave(players === 2 ? 'duel' : 'party', players, deck, game.snapshot());
+      assert.equal(openSlot(deck).write(players === 2 ? 'duel' : 'party', players, game.snapshot()), 'ok');
       if (deck === locked) {
-        assert.deepEqual(readSave(decks), { locked: true });
-        assert.ok(!storage.get('offhand.v1').includes(game.theme));
+        const info = openSlot({ id: lockedId }).saved;
+        assert.equal(info.locked, true);
+        assert.equal(info.game, undefined);
+        assert.ok(!storage.get('offhand.deck.v2.es-ar').includes(game.theme));
       }
-      assert.deepEqual(readSave([...decks, locked]).game.snapshot(), game.snapshot());
+      assert.deepEqual(openSlot(deck).saved.game.snapshot(), game.snapshot());
     }
   }
 });

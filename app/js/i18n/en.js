@@ -10,6 +10,9 @@ export default {
   },
 
   cover: {
+    round: 'Round {n}',
+    replace: 'Start a new game? This will replace the saved game for this deck.',
+    invalid: 'Could not open this saved game.',
     lead: 'One theme, your own letters. Got a word for one of them? Tap the letter and say it out loud.',
     resume: 'Continue the game',
     duel: 'Two players',
@@ -40,6 +43,10 @@ export default {
   },
 
   menu: {
+    leave: 'Save and exit',
+    stale: 'Another tab changed this game. Play here will continue without saving.',
+    unavailable: 'Could not save this game on your device.',
+    leaveAnyway: 'Leave without saving the latest changes?',
     resume: 'Resume',
     rules: 'How to play',
     quit: 'End the game',

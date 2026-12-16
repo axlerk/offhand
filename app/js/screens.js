@@ -23,17 +23,20 @@ export function coverScreen(o) {
   Array.from(t.title.toUpperCase()).forEach((ch) => brand.append(
     ch === ' ' ? h('span', 'gap') : letterCard(ch, isVowel(o.deck, ch))));
   const stack = h('div', 'stack');
-  if (o.hasSave) {
-    const resume = button('btn big', t.cover.resume + (o.lockedSave ? ' 🔒 AR' : ''));
-    bind(resume, o.onResume);
-    stack.append(resume);
-  }
   const choice = (title, hint, fn) => {
     const b = button('btn choice');
     b.append(h('span', 'ttl', title), h('span', 'hint', hint));
     bind(b, fn);
     return b;
   };
+  if (o.saved) {
+    const mode = o.saved.mode === 'duel' ? t.cover.duel : t.cover.party + ' (' + o.saved.players + ')';
+    const deck = o.argentina ? 'Argentina' : t.name;
+    const hint = [deck, mode, fill(t.cover.round, { n: o.saved.round })].join(' · ');
+    const resume = choice(t.cover.resume, hint, o.onResume);
+    resume.classList.add('resume');
+    stack.append(resume);
+  }
   stack.append(
     choice(t.cover.duel, t.cover.duelHint, o.onDuel),
     choice(t.cover.party, t.cover.partyHint, o.onParty));
@@ -41,14 +44,10 @@ export function coverScreen(o) {
   bind(rules, o.onRules);
   if (t.id === 'es') {
     const actions = h('div', 'cover-actions');
-    const alternate = button('btn small', 'Argentina 🔒');
-    const select = (enabled) => {
-      alternate.classList.toggle('on', enabled);
-      alternate.setAttribute('aria-pressed', String(enabled));
-      o.onArgentina(enabled);
-    };
-    select(o.argentina);
-    bind(alternate, () => select(!alternate.classList.contains('on')));
+    const alternate = button('btn small', 'Argentina 🔒' + (o.hasArgentina && !o.argentina ? ' •' : ''));
+    alternate.classList.toggle('on', o.argentina);
+    alternate.setAttribute('aria-pressed', String(o.argentina));
+    bind(alternate, () => o.onArgentina(!o.argentina));
     actions.append(rules, alternate);
     stack.append(actions);
   } else {
@@ -167,7 +166,9 @@ export function menuScreen(o) {
   const rules = button('btn quiet', t.menu.rules);
   bind(rules, o.onRules);
   const quit = button('btn quiet', t.menu.quit);
-  stack.append(resume, rules, quit);
+  const leave = button('btn quiet leave', t.menu.leave);
+  bind(leave, o.onLeave);
+  stack.append(resume, rules, leave, quit);
   box.append(stack);
   bind(quit, () => {
     const ask = h('p', 'lead', t.menu.quitQuestion);

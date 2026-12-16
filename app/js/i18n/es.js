@@ -10,6 +10,9 @@ export default {
   },
 
   cover: {
+    round: 'Ronda {n}',
+    replace: '¿Empezar otra partida? Se perderá la partida guardada de esta baraja.',
+    invalid: 'No se pudo abrir la partida guardada.',
     lead: 'Un tema para todos, letras distintas para cada uno. ¿Se te ocurre una palabra con una de las tuyas? Toca la letra y dila en voz alta.',
     resume: 'Seguir la partida',
     duel: 'Dos jugadores',
@@ -40,6 +43,10 @@ export default {
   },
 
   menu: {
+    leave: 'Guardar y salir',
+    stale: 'Otra pestaña modificó la partida. Aquí podrás seguir jugando sin guardar.',
+    unavailable: 'No se pudo guardar la partida en este dispositivo.',
+    leaveAnyway: '¿Salir sin guardar los últimos cambios?',
     resume: 'Seguir',
     rules: 'Cómo se juega',
     quit: 'Terminar la partida',

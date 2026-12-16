@@ -1,0 +1,154 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame, seededRng } from '../app/js/core.js';
+import { decks, deckById } from '../app/js/decks/index.js';
+import { lockedId } from '../app/js/locked.js';
+import { openSlot } from '../app/js/store.js';
+
+function storage() {
+  const entries = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    setItem: (k, v) => entries.set(k, v),
+    getItem: k => entries.get(k) ?? null,
+    removeItem: k => entries.delete(k),
+  } });
+  return entries;
+}
+
+const all = [...decks, { ...deckById('es'), id: lockedId }];
+
+test('each deck continues its own cycle across modes, skips, reloads and quits', () => {
+  const entries = storage();
+  const orders = new Map();
+  for (const deck of all) {
+    assert.equal(openSlot(deck).history, null);
+    const game = createGame({ players: 2, deck, rng: seededRng(1) });
+    game.startRound();
+    game.skipTheme();
+    openSlot(deck).write('duel', 2, game.snapshot());
+    const resumed = openSlot(deck).saved.game;
+    assert.equal(resumed.theme, game.theme);
+    resumed.skipTheme();
+    openSlot(deck).write('duel', 2, resumed.snapshot(), true);
+    orders.set(deck, resumed.snapshot().themes);
+    assert.equal(openSlot(deck).saved, null);
+  }
+  for (const deck of all) {
+    const order = orders.get(deck);
+    const game = createGame({ players: 7, deck, history: openSlot(deck).history, rng: seededRng(2) });
+    game.startRound();
+    assert.equal(game.theme, order[3]);
+    for (let i = 4; i < order.length; i++) {
+      game.skipTheme();
+      assert.equal(game.theme, order[i]);
+    }
+    openSlot(deck).write('party', 7, game.snapshot(), true);
+    const next = createGame({ players: 2, deck, history: openSlot(deck).history, rng: seededRng(3) });
+    next.startRound();
+    assert.equal(next.snapshot().themeIndex, 0);
+    checkCycle(order, next.snapshot().themes);
+  }
+  for (const raw of entries.values()) assert.ok(JSON.parse(raw).order.every(Number.isInteger));
+});
+
+function checkCycle(previous, next) {
+  assert.deepEqual([...next].sort(), [...previous].sort());
+  const recent = previous.slice(-Math.ceil(previous.length / 5));
+  for (const theme of recent) assert.ok(next.indexOf(theme) >= Math.floor(next.length / 2));
+}
+
+test('cycle boundaries within a game defer recent themes too', () => {
+  const deck = decks[0];
+  const game = createGame({ players: 2, deck, rng: seededRng(4) });
+  game.startRound();
+  for (let i = 0; i < 5; i++) {
+    const previous = game.snapshot().themes;
+    for (const theme of previous) {
+      assert.equal(game.theme, theme);
+      game.skipTheme();
+    }
+    checkCycle(previous, game.snapshot().themes);
+  }
+});
+
+test('invalid history and changed deck sizes are ignored', () => {
+  const entries = storage();
+  const deck = decks[0];
+  const game = createGame({ players: 2, deck });
+  game.startRound();
+  openSlot(deck).write('duel', 2, game.snapshot(), true);
+  assert.equal(openSlot({ ...deck, themes: deck.themes.slice(1) }).history, null);
+  const [[key, raw]] = entries;
+  const { order } = JSON.parse(raw);
+  for (const value of ['{', JSON.stringify({ order, themeIndex: -1 }),
+    JSON.stringify({ order: order.fill(0), themeIndex: 0 })]) {
+    entries.set(key, value);
+    assert.equal(openSlot(deck).history, null);
+  }
+});
+
+test('each deck keeps its own game, including scores, hands and pending plays', () => {
+  storage();
+  const snapshots = new Map();
+  for (const deck of all) {
+    const game = createGame({ players: 3, deck });
+    game.startRound();
+    while (game.phase === 'play') {
+      game.play(0, game.players[0].hand[0].id);
+      game.settle();
+    }
+    game.startRound();
+    game.play(2, game.players[2].hand[0].id);
+    snapshots.set(deck, game.snapshot());
+    assert.equal(openSlot(deck).write('party', 3, game.snapshot()), 'ok');
+  }
+  for (const [deck, snapshot] of snapshots) {
+    const slot = openSlot(deck);
+    assert.deepEqual(slot.saved.game.snapshot(), snapshot);
+    assert.equal(slot.write('party', 3, snapshot, true), 'ok');
+    assert.equal(openSlot(deck).saved, null);
+    assert.equal(openSlot(deck).history.themeIndex, snapshot.themeIndex);
+  }
+});
+
+test('a stale tab cannot overwrite or discard a newer save and its history', () => {
+  storage();
+  const deck = decks[0];
+  const first = openSlot(deck);
+  const game = createGame({ players: 2, deck });
+  game.startRound();
+  first.write('duel', 2, game.snapshot());
+  const second = openSlot(deck);
+  const other = second.saved.game;
+  other.skipTheme();
+  second.write('duel', 2, other.snapshot());
+  assert.equal(first.write('duel', 2, game.snapshot()), 'stale');
+  assert.equal(first.write('duel', 2, game.snapshot(), true), 'stale');
+  assert.deepEqual(openSlot(deck).saved.game.snapshot(), other.snapshot());
+  assert.equal(openSlot(deck).history.themeIndex, 1);
+});
+
+test('legacy saves migrate only when their own deck is written successfully', () => {
+  const entries = storage();
+  const es = deckById('es');
+  const game = createGame({ players: 2, deck: es });
+  game.startRound();
+  game.skipTheme();
+  entries.set('offhand.v1', JSON.stringify({ mode: 'duel', deckId: 'es', players: 2, game: game.snapshot() }));
+  const ru = deckById('ru');
+  const russian = createGame({ players: 2, deck: ru });
+  russian.startRound();
+  openSlot(ru).write('duel', 2, russian.snapshot());
+  const slot = openSlot(es);
+  assert.equal(slot.history.themeIndex, 1);
+  assert.deepEqual(slot.saved.game.snapshot(), game.snapshot());
+  const set = localStorage.setItem;
+  localStorage.setItem = () => { throw Error('quota'); };
+  assert.equal(slot.write('duel', 2, game.snapshot()), 'unavailable');
+  assert.ok(entries.has('offhand.v1'));
+  localStorage.setItem = set;
+  assert.equal(slot.write('duel', 2, game.snapshot()), 'ok');
+  assert.ok(!entries.has('offhand.v1'));
+  assert.deepEqual(openSlot(es).saved.game.snapshot(), game.snapshot());
+  assert.deepEqual(openSlot(ru).saved.game.snapshot(), russian.snapshot());
+});

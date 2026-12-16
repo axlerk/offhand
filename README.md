@@ -14,6 +14,12 @@ Home Screen and then works offline.
 Static files, vanilla JavaScript (ES modules) and CSS, system fonts. No framework, no dependencies, no backend:
 the whole game is state on one device, the first load is about 32 KB compressed, and there is nothing to keep
 updated. The game is saved in `localStorage` after every move and checked field by field when it is read back.
+Use Save and exit in the game menu, then choose another language on the cover. Each deck keeps one
+saved game shared by both modes. Select that deck again to resume. Argentina has its own save and
+requires the password each time. Ending a game clears only the selected deck's game.
+Each deck keeps its own shuffled theme order and position on the device across games and modes.
+Even skipped themes count as seen. After a full pass, the last 20% of themes move into the second half
+of the next shuffle. History stores indices only and resets if the deck size changes or site data is cleared.
 A service worker caches every file for offline play; `scripts/build.js` copies `app/` to `dist/` and stamps the
 worker with a content hash, so a changed file means a new cache.
 

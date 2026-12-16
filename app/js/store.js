@@ -1,54 +1,89 @@
-// The saved game. Everything read back is validated; anything odd is dropped.
+// A single localStorage write keeps the game and its theme cursor together.
 import { createGame } from './core.js';
-
 import { lockedId } from './locked.js';
 
-const KEY = 'offhand.v1';
-const MODES = ['duel', 'party'];
+const LEGACY = 'offhand.v1';
+const keyFor = id => 'offhand.deck.v2.' + id;
 
-export function clearSave() {
-  try { localStorage.removeItem(KEY); } catch (error) { /* storage blocked */ }
+function decodeHistory(deck, order, themeIndex) {
+  const n = deck.themes.length;
+  if (!Number.isInteger(themeIndex) || themeIndex < 0 || themeIndex >= n) return null;
+  if (!Array.isArray(order) || order.length !== n || new Set(order).size !== n ||
+      !order.every(i => Number.isInteger(i) && i >= 0 && i < n)) return null;
+  return { themes: order.map(i => deck.themes[i]), themeIndex };
 }
 
-export function writeSave(mode, players, deck, snapshot) {
-  const deckId = deck.id;
-  // Persist only the shuffled indices. Restore the text after unlocking.
-  if (deckId === lockedId) {
-    const indices = new Map(deck.themes.map((text, i) => [text, i]));
-    snapshot = { ...snapshot, themes: snapshot.themes.map(t => indices.get(t)), theme: undefined };
+function restore(deck, data, rng) {
+  const { players, mode, game } = data;
+  if (!game || data.deckId !== deck.id || !['duel', 'party'].includes(mode)) return null;
+  if (!Number.isInteger(players) || players < 2 || players > 7 || (mode === 'duel' && players !== 2)) return null;
+  if (!Number.isInteger(game.round) || game.round < 1) return null;
+  const info = { mode, players, round: game.round, finished: game.phase === 'gameEnd' };
+  if (deck.id === lockedId) {
+    if (!deck.themes) return { ...info, locked: true };
+    const history = decodeHistory(deck, game.themes, game.themeIndex);
+    if (!history) return null;
+    game.themes = history.themes;
+    game.theme = game.themes[game.themeIndex];
   }
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ mode, players, deckId, game: snapshot }));
-  } catch (error) { /* storage blocked or full */ }
+  const restored = createGame({ players, deck, rng }, game);
+  return restored ? { ...info, deck, game: restored } : null;
 }
 
-// Returns { mode, players, deck, game } or { locked: true } until unlocked, or null.
-export function readSave(decks, rng) {
-  let raw = null;
-  try { raw = localStorage.getItem(KEY); } catch (error) { return null; }
-  if (raw === null) return null;
+// Open when starting or resuming. A stale tab must not overwrite a newer
+// game or rewind the shared theme order when it exits.
+export function openSlot(deck, rng) {
+  const key = keyFor(deck.id);
+  let previous = null;
+  let legacy = null;
+  let saved = null;
+  let history = null;
   try {
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== 'object') throw new Error('shape');
-    if (!MODES.includes(data.mode)) throw new Error('mode');
-    const n = data.players;
-    if (!Number.isInteger(n) || n < 2 || n > 7) throw new Error('players');
-    if (data.mode === 'duel' && n !== 2) throw new Error('players');
-    const deck = decks.find((d) => d.id === data.deckId);
-    if (!deck && data.deckId === lockedId) return { locked: true };
-    if (!deck) throw new Error('deck');
-    if (!data.game || typeof data.game !== 'object') throw new Error('snapshot');
-    if (deck.id === lockedId) {
-      data.game.themes = data.game.themes.map(i => deck.themes[i]);
-      data.game.theme = data.game.themes[data.game.themeIndex];
+    previous = localStorage.getItem(key);
+    let data = JSON.parse(previous);
+    if (previous === null) {
+      const old = localStorage.getItem(LEGACY);
+      const candidate = JSON.parse(old);
+      if (candidate?.deckId === deck.id) {
+        legacy = old;
+        data = candidate;
+      }
     }
-    const game = createGame({ players: n, deck, rng }, data.game);
-    if (!game) throw new Error('game');
-    return { mode: data.mode, players: n, deck, game };
-  } catch (error) {
-    clearSave();
-    return null;
+    if (data) {
+      saved = restore(deck, data, rng);
+      if (deck.themes) {
+        history = decodeHistory(deck, data.order, data.themeIndex);
+        if (!history && saved?.game) {
+          const { themes, themeIndex } = saved.game.snapshot();
+          history = { themes, themeIndex };
+        }
+      }
+    }
+  } catch (error) { /* unreadable storage or malformed entry */ }
+
+  function persist(data) {
+    try {
+      if (localStorage.getItem(key) !== previous) return 'stale';
+      const raw = JSON.stringify(data);
+      if (raw !== previous) localStorage.setItem(key, raw);
+      previous = raw;
+      if (legacy && localStorage.getItem(LEGACY) === legacy) localStorage.removeItem(LEGACY);
+      legacy = null;
+      return 'ok';
+    } catch (error) { return 'unavailable'; }
   }
+
+  const indices = deck.themes && new Map(deck.themes.map((text, i) => [text, i]));
+  function write(mode, players, snapshot, finish = false) {
+    const order = snapshot.themes.map(t => indices.get(t));
+    const data = { order, themeIndex: snapshot.themeIndex };
+    if (!finish) {
+      const game = deck.id === lockedId ? { ...snapshot, themes: order, theme: undefined } : snapshot;
+      Object.assign(data, { mode, players, deckId: deck.id, game });
+    }
+    return persist(data);
+  }
+  return { saved, history, write };
 }
 
 // The language chosen on the cover. Only its id is kept; the caller checks it
