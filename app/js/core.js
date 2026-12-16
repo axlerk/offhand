@@ -67,10 +67,6 @@ export function validateDeck(deck) {
 
 const PHASES = ['play', 'roundEnd', 'gameEnd'];
 
-function isCard(card, byId) {
-  return card && Number.isInteger(card.id) && byId.has(card.id);
-}
-
 // options: { players: number, deck, handSize, perTheme, target, rng, history }
 // snapshot: optional result of an earlier game.snapshot(); createGame returns
 // null when it does not fit the deck or is malformed.

@@ -167,11 +167,8 @@ function buildOverlay(name) {
     case 'setup':
       return setupScreen({
         lang,
-        decks: [S.setupDeck],
-        deck: S.setupDeck,
         count: S.setupCount,
         onCount: (n) => { S.setupCount = n; },
-        onDeck: (d) => { S.setupDeck = d; },
         onStart: () => startNew('party', S.setupCount, S.setupDeck),
         onBack: () => show('cover'),
       });
@@ -314,7 +311,7 @@ function onTile(seat, id) {
   if (!card) return;
   S.locked = game.played.length >= game.perTheme || game.players[seat].hand.length === 0;
   win.owner = seat;
-  commit({ fly: rect ? { id: card.id, rect } : null });
+  commit({ fly: rect });
   startWindow(seat, 0, false);
 }
 
@@ -375,7 +372,6 @@ function relayout() {
 
 window.addEventListener('resize', relayout);
 window.addEventListener('orientationchange', relayout);
-document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- Start ----------

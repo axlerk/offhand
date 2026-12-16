@@ -13,7 +13,7 @@ function panel() {
 }
 
 // ---------- Cover ----------
-// o: { lang, languages, onLanguage, deck, hasSave, standalone, onResume, onDuel, onParty, onRules }
+// o: { lang, languages, onLanguage, deck, saved, standalone, onResume, onDuel, onParty, onRules }
 export function coverScreen(o) {
   const t = o.lang;
   const root = overlay('cover');
@@ -73,7 +73,7 @@ export function coverScreen(o) {
 }
 
 // ---------- Company setup ----------
-// o: { lang, decks, deck, count, onCount, onDeck, onStart, onBack }
+// o: { lang, count, onCount, onStart, onBack }
 export function setupScreen(o) {
   const t = o.lang;
   const root = overlay('setup');
@@ -104,31 +104,6 @@ export function setupScreen(o) {
   stepper.append(less, numeral, more);
   box.append(stepper);
 
-  if (o.decks.length > 1) {
-    const group = h('div', 'decks');
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', t.setup.deck);
-    group.append(h('div', 'cap', t.setup.deck));
-    const list = h('div', 'deckrow');
-    o.decks.forEach((d) => {
-      const b = button('btn', d.name);
-      bind(b, () => {
-        chosen = d.id;
-        o.onDeck(d);
-        list.querySelectorAll('button').forEach((x, i) => {
-          x.setAttribute('aria-pressed', o.decks[i].id === chosen ? 'true' : 'false');
-          x.classList.toggle('on', o.decks[i].id === chosen);
-        });
-      });
-      b.classList.toggle('on', d.id === o.deck.id);
-      b.setAttribute('aria-pressed', d.id === o.deck.id ? 'true' : 'false');
-      list.append(b);
-    });
-    let chosen = o.deck.id;
-    group.append(list);
-    box.append(group);
-  }
-
   const stack = h('div', 'stack');
   const start = button('btn big', t.setup.start);
   bind(start, o.onStart);
@@ -155,7 +130,7 @@ export function rulesScreen(o) {
 }
 
 // ---------- Menu ----------
-// o: { lang, onResume, onRules, onQuit }
+// o: { lang, onResume, onRules, onLeave, onQuit }
 export function menuScreen(o) {
   const t = o.lang;
   const root = overlay('menu');
@@ -274,10 +249,12 @@ function partyResult(o) {
 export function resultScreen(o) {
   if (o.mode === 'duel') {
     const root = overlay('split');
+    root.setAttribute('role', 'status');
     root.append(duelHalf(o, 1), duelHalf(o, 0));
     return root;
   }
   const root = overlay('party-result');
+  root.setAttribute('role', 'status');
   root.append(partyResult(o));
   return root;
 }

@@ -20,8 +20,14 @@ function flip(el, fromRect, ms) {
   const a = center(fromRect);
   const b = center(el.getBoundingClientRect());
   if (!b.w) return;
+  // Rectangles use screen axes. Translate in the destination parent's
+  // axes, undoing the stage rotation and the far player's half turn.
+  let x = a.x - b.x;
+  let y = a.y - b.y;
+  if (el.closest('#stage.land')) [x, y] = [y, -x];
+  if (el.closest('.seat.s1')) [x, y] = [-x, -y];
   anim(el, [
-    { translate: (a.x - b.x) + 'px ' + (a.y - b.y) + 'px', scale: a.w / b.w },
+    { translate: x + 'px ' + y + 'px', scale: a.w / b.w },
     { translate: '0 0', scale: 1 },
   ], { duration: ms, easing: 'cubic-bezier(.2,.7,.2,1)' });
 }
@@ -39,7 +45,6 @@ export function createTable(root, o) {
   const tileEls = new Map(); // card id -> tile button
   const noteTimers = [];
   let lastGame = null;
-  let lastState = { owner: -1, locked: false };
   let drain = null;
 
   root.replaceChildren();
@@ -157,6 +162,9 @@ export function createTable(root, o) {
     el.append(top, shelf, rowsEl, bottomEl);
   }
 
+  themeEls[0].setAttribute('aria-live', 'polite');
+  if (duel) themeEls[1].setAttribute('aria-hidden', 'true');
+
   // ---------- Rendering ----------
   function makeTile(card, seat) {
     const t = button('tile');
@@ -179,11 +187,16 @@ export function createTable(root, o) {
 
   function renderHands(game, st) {
     const targets = duel ? seats.map((s) => s.hand) : rows.map((r) => r.hand);
-    targets.forEach((hand, seat) => hand.replaceChildren(...handEls(game, seat, st)));
+    targets.forEach((hand, seat) => {
+      const tiles = handEls(game, seat, st);
+      if (tiles.length !== hand.childElementCount || tiles.some((t, i) => t !== hand.children[i])) {
+        hand.replaceChildren(...tiles);
+      }
+    });
     tileEls.forEach((t, id) => { if (!t.isConnected) tileEls.delete(id); });
   }
 
-  function renderSlots(game, fly) {
+  function renderSlots(game) {
     slots.forEach((slot, i) => {
       const entry = game.played[i];
       const cur = slot.querySelector('.sc');
@@ -205,12 +218,13 @@ export function createTable(root, o) {
       if (duel) slot.classList.add('o' + entry.player);
       slot.append(c);
       if (who) who.textContent = String(entry.player + 1);
-      if (fly && fly.id === entry.card.id) flip(c, fly.rect, FLY_MS);
     });
   }
 
   function renderTheme(game, enter) {
-    themeEls.forEach((t) => { t.textContent = game.theme || ''; });
+    if (themeEls[0].textContent !== game.theme) {
+      themeEls.forEach(t => { t.textContent = game.theme || ''; });
+    }
     if (!enter) return;
     themeEls.forEach((t, i) => {
       const dir = duel && i === 1 ? '0 -12px' : '0 12px';
@@ -322,16 +336,20 @@ export function createTable(root, o) {
     if (duel) fitDuel(g); else fitParty(g);
   }
 
-  // opts: { fly: {id, rect}, back: {id, rect}, pop: id, theme: bool }
+  // opts: { fly: DOMRect, back: {id, rect}, pop: id, theme: bool }
   function update(game, st, opts) {
     opts = opts || {};
     lastGame = game;
-    lastState = st;
     renderTheme(game, opts.theme);
     renderHands(game, st);
-    renderSlots(game, opts.fly);
+    renderSlots(game);
     renderBars(game, st);
     fit(game);
+    // A hand can shrink from two rows to one during fit(), moving the shelf.
+    if (opts.fly) {
+      const target = slots[game.played.length - 1]?.querySelector('.sc');
+      if (target) flip(target, opts.fly, FLY_MS);
+    }
     if (opts.back) {
       const t = tileEls.get(opts.back.id);
       if (t) flip(t, opts.back.rect, FLY_MS);

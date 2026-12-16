@@ -1,9 +1,40 @@
 # Audit
 
+## Per-deck saves and background updates, 2026-12-16
+
+The current build uses localStorage key `offhand.deck.v2.<deck id>` for each game and its
+theme history. The legacy `offhand.v1` entry stays in place until the corresponding deck
+is saved successfully. The Argentina deck requires a password to resume. Only indices are
+stored for its themes. The service worker caches the encrypted file for offline play.
+
+Run `npm run build:ci` to check the game logic, save migration, stale writes and theme cycles.
+The local run passed all 25 tests. The TSV comparison skips in a checkout without private files.
+
+### Browser checks
+
+Tested in an isolated Chrome profile with the built files served locally.
+
+- Played a Spanish duel, saved and exited, played in Russian, then resumed both games.
+  Compared saved hands, scores, themes and pending answers before and after the switch.
+- Checked immediate challenges after a penalty in both modes, cancelled a replacement,
+  restored round two after reload and ended one game without clearing the other saves.
+- Unlocked and resumed Argentina independently. Registered the built worker manually on
+  localhost, switched Chrome offline, reloaded and reopened the protected game.
+- Checked the cover at 320×568, 375×667, 393×793 and 820×1180 with saved games.
+  Both ends of the rules were reachable in all three languages at 320×568.
+- Measured card animation start positions on both sides at 844×390 and 390×844.
+  They matched the source card centres within one CSS pixel, including returned cards.
+
+These checks emulate viewport sizes. Native iOS gestures, simultaneous touches and wake
+lock behaviour still need device testing. The user verified the background on iPad in both
+orientations before this update.
+
+## Initial deployment checks (historical)
+
 Checked on 2026-12-16, before the first deploy. Local checks ran in headless Chrome (the one installed on the
 Mac) over CDP with a device-metrics override, pages served from `app/` on `localhost`.
 
-## Security
+### Security
 
 - **DOM**: every string reaches the page through `textContent` or an attribute setter. No `innerHTML`, `eval`,
   inline script, inline style or `style=` attribute (grep over `app/`), so the CSP needs no hashes.
@@ -17,7 +48,7 @@ Mac) over CDP with a device-metrics override, pages served from `app/` on `local
   `Permissions-Policy`, COOP and CORP `same-origin`, `X-Frame-Options: DENY`. Live values: see "Live" below.
 - **Secrets**: none in the repository; the game has no backend.
 
-## Speed
+### Speed
 
 - **First load**, measured on `dist/`: 19 files (HTML, CSS, 17 modules), 99 906 bytes raw, 32 456 bytes with
   `gzip -9`. Icons load separately (four PNGs, 10 898 bytes in total). With one language it was 15 files,
@@ -27,7 +58,7 @@ Mac) over CDP with a device-metrics override, pages served from `app/` on `local
   a duel hand of nine. A move redraws one hand and one slot; no number was taken because nothing in it scales
   beyond these sizes.
 
-## Rendering
+### Rendering
 
 - **Phone width**: 33 frames at 375x667 and 390x844 in Russian, Spanish and English (cover, setup, rules, menu,
   both boards mid-round, round and game results). `scrollWidth` equals `innerWidth` in all of them. Frames were
@@ -38,18 +69,18 @@ Mac) over CDP with a device-metrics override, pages served from `app/` on `local
   click. No `aria-live` regions.
 - **Motion**: decorative animation is skipped under `prefers-reduced-motion` (in code; not looked at).
 
-## Behaviour
+### Behaviour
 
 Scripted with real pointer events: a duel (play, refuse, three answers lock the tiles and change the theme, both
 passes change the theme, reload inside the refusal window, menu, quit) and a four-player group round; language
 switch on the cover (Russian to Spanish to English, stored and applied); "Play again" after a duel deals five
 letters a side; "Home" after a group game opens the cover. No console errors. `npm test`: 14 tests.
 
-## Not checked
+### Not checked
 
 A real iPhone: safe-area insets, the Home Screen install, the wake lock, two people touching at once.
 
-## Live
+### Live
 
 `curl -I https://offhand.onegoodman.studio/` after the first deploy (2026-12-16): HTTP 200 with
 `content-security-policy` (as in `app/_headers`), `strict-transport-security: max-age=31536000`,

@@ -25,7 +25,6 @@ export default {
 
   setup: {
     title: 'How many of you?',
-    deck: 'Deck',
     fewer: 'Fewer',
     more: 'More',
     start: 'Start',
@@ -60,10 +59,12 @@ export default {
     text: [
       'A theme sits in the middle. Everyone holds five letters.',
       'Think of a word that fits the theme and starts with one of your letters, tap that letter and say the word right away.',
-      'The others can refuse an answer. Then the letter comes back, and one more comes with it.',
-      'After three answers the theme changes. If nobody has an idea, you can change it sooner.',
+      'You can answer several times in a row. Before playing, agree on whether to allow proper names and repeated answers.',
+      'To challenge an answer, tap “Doesn’t count” within four seconds. Playing another letter accepts the previous answer immediately, even if the same person plays it.',
+      'If an answer is rejected, the player takes back the letter and draws one extra.',
+      'The theme changes after three accepted answers. To move on sooner, both players tap “No ideas” in a duel. In a group, tap “New theme”.',
       'Whoever runs out of letters first wins the round. The rest score the dots on the letters they still hold: the easier the letter, the more dots.',
-      'The game runs to 40 points. The lowest score wins.',
+      'The game ends when someone reaches 40 points or more. The lowest score wins. Players tied for the lowest score share the win.',
     ],
     close: 'Got it',
   },

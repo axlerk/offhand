@@ -25,7 +25,6 @@ export default {
 
   setup: {
     title: '¿Cuántos jugadores?',
-    deck: 'Baraja',
     fewer: 'Menos',
     more: 'Más',
     start: 'Empezar',
@@ -60,10 +59,12 @@ export default {
     text: [
       'En el centro hay un tema. Cada uno tiene cinco letras.',
       'Piensa una palabra del tema que empiece por una de tus letras, toca esa letra y di la palabra enseguida.',
-      'Los demás pueden no dar por buena la respuesta. Entonces la letra vuelve y trae otra más.',
-      'Tras tres respuestas, el tema cambia. Si a nadie se le ocurre nada, se puede cambiar antes.',
+      'Puedes responder varias veces seguidas. Antes de jugar, acuerden si se permiten nombres propios y respuestas repetidas.',
+      'Para rechazar una respuesta, toca «No vale» en cuatro segundos. Al jugar otra letra se acepta de inmediato la respuesta anterior, aunque juegue la misma persona.',
+      'Si se rechaza la respuesta, la letra vuelve a la mano del jugador junto con una letra más.',
+      'El tema cambia tras tres respuestas aceptadas. Para cambiarlo antes, en un duelo los dos deben tocar «Sin ideas». En grupo, toquen «Cambiar de tema».',
       'Gana la ronda quien se queda primero sin letras. Los demás suman los puntos de las letras que les quedan: cuanto más fácil es la letra, más puntos tiene.',
-      'Se juega hasta 40 puntos. Gana quien tenga menos.',
+      'La partida termina cuando alguien alcanza o supera los 40 puntos. Gana quien tenga menos puntos. Si hay empate en el mínimo, se comparte la victoria.',
     ],
     close: 'Entendido',
   },
