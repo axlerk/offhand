@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Навскидку</title>
+<style>
+:root {
+  --felt: #2A2438;
+  --strip: #352E46;
+  --slot: #2D2740;
+  --line: #4A4160;
+  --birch: #E8D2A6;
+  --edge: #C9AE7C;
+  --ink: #3B2A1C;
+  --paper: #F3EEE2;
+  --brass: #D9A441;
+  --e: 4px;
+  --serif: ui-serif, "New York", Georgia, serif;
+  --sans: system-ui, -apple-system, "SF Pro Text", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: var(--felt); color: var(--paper);
+  font-family: var(--sans);
+  position: fixed; inset: 0; width: 100%;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none; -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
+[hidden] { display: none !important; }
+#probe {
+  position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* The stage is laid out in landscape coordinates; JS rotates it in portrait. */
+#stage {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden;
+  background: var(--felt);
+  padding: var(--pt, 0px) var(--pr, 0px) var(--pb, 0px) var(--pl, 0px);
+  display: grid; grid-template-rows: 1fr 176px 1fr; grid-template-columns: 100%;
+}
+#band { position: absolute; left: 0; right: 0; height: 176px; background: var(--strip); }
+
+/* Seats */
+.seat {
+  position: relative; z-index: 1;
+  display: grid; align-items: center;
+  grid-template-columns: 148px 1fr 148px;
+  grid-template-areas: "score hand ctl";
+  padding: 0 12px;
+}
+.seat.s1 { transform: rotate(180deg); }
+.score { grid-area: score; justify-self: start; display: flex; align-items: baseline; gap: 6px; font: 600 15px/1 var(--sans); }
+.score b { font: 700 30px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.hand { grid-area: hand; display: flex; justify-content: center; align-items: center; gap: var(--g, 10px); padding-bottom: var(--e); min-width: 0; }
+.ctl { grid-area: ctl; justify-self: end; width: 148px; display: flex; flex-direction: column; gap: 6px; }
+.seat.crowd {
+  grid-template-columns: auto 1fr auto; grid-template-rows: auto auto;
+  grid-template-areas: "score . ctl" "hand hand hand";
+  padding: 4px 12px; row-gap: 4px; align-content: center;
+}
+.crowd .ctl { flex-direction: row; width: auto; gap: 8px; }
+.crowd .pill { min-height: 32px; padding: 0 14px; font-size: 14px; }
+
+/* Tiles */
+.tile {
+  position: relative; display: flex; align-items: center; justify-content: center; flex: none;
+  width: var(--tw); height: var(--th); margin: 0; padding: 0; border: 0; border-radius: 8px;
+  background: var(--birch); color: var(--ink);
+  box-shadow: 0 var(--e) 0 var(--edge);
+  font: 700 calc(var(--th) * .52)/1 var(--serif);
+}
+button.tile { cursor: pointer; }
+.tile .l { transform: translateY(-6%); }
+.tile .w { position: absolute; right: calc(var(--tw) * .09); bottom: calc(var(--th) * .07); font: 600 calc(var(--th) * .19)/1 var(--sans); opacity: .78; }
+button.tile:active { transform: translateY(2px); box-shadow: 0 calc(var(--e) - 2px) 0 var(--edge); }
+button.tile:disabled { opacity: .55; cursor: default; }
+button.tile:disabled:active { transform: none; box-shadow: 0 var(--e) 0 var(--edge); }
+.tile.pop { animation: pop .25s ease-out; }
+.tile.hid { visibility: hidden; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Buttons */
+.pill {
+  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  min-height: 40px; padding: 0 8px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--strip); color: var(--paper);
+  font: 600 15px/1 var(--sans); white-space: nowrap; cursor: pointer;
+}
+.pill:not(:disabled):active { transform: translateY(1px); }
+.pill:disabled { opacity: .45; cursor: default; }
+.pill.on { background: var(--brass); border-color: var(--brass); color: var(--ink); }
+.pill.on:disabled { opacity: .85; }
+.pill.off { visibility: hidden; }
+.chal { border-color: var(--brass); }
+.chal .over {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: var(--brass); color: var(--ink);
+  animation: drain 4s linear both;
+}
+@keyframes drain { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 100% 0 0); } }
+
+/* Centre strip */
+#centre {
+  position: relative; z-index: 1;
+  display: grid; grid-template-rows: 46px 1fr 46px;
+  --tw: 46px; --th: 52px; --e: 3px;
+  transition: opacity .3s ease-out;
+}
+#centre.out { opacity: 0; transition: opacity .15s ease-in; }
+.theme {
+  position: relative; display: flex; align-items: center; justify-content: center; padding: 0 24px; text-align: center;
+  font: 600 22px/1.1 var(--serif); color: var(--paper); text-wrap: balance;
+}
+.theme .tt { max-width: 560px; }
+.theme.t1 { transform: rotate(180deg); }
+.theme .msg {
+  position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 0 24px;
+  background: var(--strip); font: 600 16px/1.2 var(--sans); text-wrap: balance;
+}
+.theme.showmsg .msg { display: flex; }
+.slots { display: flex; justify-content: center; align-items: center; gap: 16px; }
+.slot {
+  position: relative; width: 88px; height: 80px; border-radius: 12px; background: var(--slot);
+  box-shadow: inset 0 0 0 1px rgba(243, 238, 226, .14), inset 0 2px 0 rgba(0, 0, 0, .22);
+  display: flex; align-items: center; justify-content: center;
+}
+.slot.o1 .tile { transform: rotate(180deg); }
+.slot .mark { position: absolute; left: 50%; margin-left: -7px; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; }
+.slot.o0 .mark { bottom: 3px; border-top: 6px solid var(--brass); }
+.slot.o1 .mark { top: 3px; border-bottom: 6px solid var(--brass); }
+
+#fly { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+#fly .tile { position: absolute; }
+
+/* Sheets: cover and rules */
+.sheet {
+  position: absolute; inset: 0; z-index: 10; background: var(--felt);
+  padding: var(--pt, 0px) var(--pr, 0px) var(--pb, 0px) var(--pl, 0px);
+  display: flex; align-items: center; justify-content: center;
+}
+.sheet .col { width: min(520px, 100%); padding: 0 24px; }
+.sheet h1 { margin: 0 0 12px; font: 700 44px/1.05 var(--serif); }
+.sheet p { margin: 0 0 8px; font: 400 18px/1.4 var(--sans); color: var(--paper); }
+.sheet .row { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+.btn {
+  min-height: 48px; padding: 0 26px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--strip); color: var(--paper); font: 600 17px/1 var(--sans); cursor: pointer;
+}
+.btn:active { transform: translateY(1px); }
+.btn.main { background: var(--birch); border-color: var(--birch); color: var(--ink); }
+.btn.quiet { background: transparent; }
+#rules .col { width: min(700px, 100%); }
+#rules h1 { font-size: 30px; margin-bottom: 10px; }
+#rules .cols { columns: 2 280px; column-gap: 32px; }
+#rules p { font-size: 15px; line-height: 1.35; break-inside: avoid; }
+#rules .row { margin-top: 12px; }
+
+/* Results */
+#result {
+  position: absolute; inset: 0; z-index: 8; background: var(--felt);
+  padding: var(--pt, 0px) var(--pr, 0px) var(--pb, 0px) var(--pl, 0px);
+  display: grid; grid-template-rows: 1fr 1fr;
+  animation: fadein .2s ease-out;
+}
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+.half { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: center; padding: 8px max(20px, calc((100% - 720px) / 2)); min-height: 0; }
+.half.h1 { transform: rotate(180deg); }
+.half.h0 { box-shadow: inset 0 1px 0 var(--line); }
+.half h2 { margin: 0 0 6px; font: 700 28px/1.1 var(--serif); }
+.half .sub { margin: 0; font: 400 17px/1.3 var(--sans); }
+.half .plus { margin: 0; font: 700 22px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.mini { display: flex; gap: 4px; margin: 8px 0 12px; padding-bottom: 3px; }
+.mini .tile { --e: 3px; }
+.rr { display: flex; flex-direction: column; gap: 10px; }
+.tot { font: 400 15px/1.3 var(--sans); }
+.rr .btn { min-height: 44px; padding: 0 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #centre, #centre.out { transition: none; }
+  .tile.pop, #result { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="probe"></div>
+<div id="stage">
+  <div id="band"></div>
+  <section class="seat s1" id="seat1">
+    <div class="score"></div><div class="hand"></div><div class="ctl"></div>
+  </section>
+  <section id="centre">
+    <div class="theme t1"><span class="tt"></span><div class="msg"></div></div>
+    <div class="slots">
+      <div class="slot" data-i="0"></div><div class="slot" data-i="1"></div><div class="slot" data-i="2"></div>
+    </div>
+    <div class="theme t0"><span class="tt"></span><div class="msg"></div></div>
+  </section>
+  <section class="seat s0" id="seat0">
+    <div class="score"></div><div class="hand"></div><div class="ctl"></div>
+  </section>
+  <div id="fly"></div>
+  <div id="result" hidden><div class="half h1"></div><div class="half h0"></div></div>
+  <div class="sheet" id="cover">
+    <div class="col">
+      <h1>Навскидку</h1>
+      <p>Положите телефон между собой длинной стороной к каждому. Тема одна, буквы у каждого свои. Придумал слово на свою букву — жми на неё и говори вслух.</p>
+      <div class="row">
+        <button type="button" class="btn main" data-act="start">Начать</button>
+        <button type="button" class="btn quiet" data-act="howto">Как играть</button>
+      </div>
+    </div>
+  </div>
+  <div class="sheet" id="rules" hidden>
+    <div class="col">
+      <h1>Как играть</h1>
+      <div class="cols">
+        <p>В центре тема. У каждого пять букв.</p>
+        <p>Придумал слово на тему, которое начинается с твоей буквы, — нажми на букву и сразу скажи слово вслух.</p>
+        <p>Соперник может не засчитать ответ: буква вернётся, и к ней добавится ещё одна.</p>
+        <p>После трёх ответов тема меняется. Если идей нет у обоих, нажмите «Нет идей».</p>
+        <p>Раунд выигрывает тот, кто первым остался без букв. Остальным в счёт идут очки с оставшихся букв: чем проще буква, тем она дороже.</p>
+        <p>Игра идёт до 40 очков. Побеждает тот, у кого их меньше.</p>
+      </div>
+      <div class="row"><button type="button" class="btn main" data-act="rulesok">Понятно</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="../src/core.js"></script>
+<script src="../src/letters.ru.js"></script>
+<script src="../src/themes.ru.js"></script>
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var seedParam = params.get('seed');
+  var stateParam = params.get('state');
+  var rng = (seedParam !== null && /^\d+$/.test(seedParam)) ? NavskidkuCore.seededRng(Number(seedParam)) : Math.random;
+  var game = NavskidkuCore.createGame({
+    players: [{ name: '0' }, { name: '1' }],
+    themes: NavskidkuThemes, letters: NavskidkuLetters, rng: rng
+  });
+
+  var WINDOW_MS = 4000, CENTRE_H = 176, COL_W = 148;
+  var stage = document.getElementById('stage');
+  var band = document.getElementById('band');
+  var centre = document.getElementById('centre');
+  var fly = document.getElementById('fly');
+  var result = document.getElementById('result');
+  var cover = document.getElementById('cover');
+  var rulesEl = document.getElementById('rules');
+  var seats = [document.getElementById('seat0'), document.getElementById('seat1')];
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  var ui = { cover: true, rules: false };
+  var win = null;               // { t0, timer, frozen } while a challenge window is open
+  var msgShow = [false, false];
+  var msgTimer = [null, null];
+  var pops = {};                // card ids that get a pop-in animation once
+  var flyIdx = -1;              // slot hidden while its tile is flying
+  var L = { W: 844, H: 390, innerW: 844, seatH: 107, rotated: false, vw: 390 };
+
+  /* ---------- helpers ---------- */
+  function pointsWord(n) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return 'очко';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'очка';
+    return 'очков';
+  }
+  function isLocked() {
+    var pd = game.pending;
+    return !!pd && (game.played.length >= game.perTheme || game.players[pd.player].hand.length === 0);
+  }
+  function toStage(sx, sy) {
+    return L.rotated ? { x: sy, y: L.vw - sx } : { x: sx, y: sy };
+  }
+  function tileHTML(c, extra) {
+    return '<span class="l">' + c.letter + '</span><span class="w">' + c.weight + '</span>';
+  }
+
+  /* ---------- layout ---------- */
+  function readInsets() {
+    var cs = getComputedStyle(document.getElementById('probe'));
+    return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+  }
+  function layout() {
+    var iw = window.innerWidth, ih = window.innerHeight;
+    var rotated = ih > iw;
+    var W = Math.max(iw, ih), H = Math.min(iw, ih);
+    var s = readInsets();
+    // After a 90 degree turn the real top edge is the stage's left end, and so on.
+    var p = rotated ? { t: s.r, r: s.b, b: s.l, l: s.t } : s;
+    stage.style.width = W + 'px';
+    stage.style.height = H + 'px';
+    stage.style.transform = rotated ? 'translate(' + iw + 'px, 0) rotate(90deg)' : 'none';
+    stage.style.setProperty('--pt', p.t + 'px');
+    stage.style.setProperty('--pr', p.r + 'px');
+    stage.style.setProperty('--pb', p.b + 'px');
+    stage.style.setProperty('--pl', p.l + 'px');
+    var seatH = (H - p.t - p.b - CENTRE_H) / 2;
+    band.style.top = (p.t + seatH) + 'px';
+    L = { W: W, H: H, innerW: W - p.l - p.r, seatH: seatH, rotated: rotated, vw: iw };
+  }
+  function handDims(n) {
+    var e = 4;
+    var gap = n <= 6 ? 10 : (n <= 8 ? 6 : 4);
+    var tw = Math.floor((L.innerW - 24 - 2 * COL_W - (n - 1) * gap) / Math.max(n, 1));
+    if (tw >= 52) {
+      tw = Math.min(72, tw);
+      var th = Math.floor(Math.min(84, L.seatH - 20 - e, Math.round(tw * 7 / 6)));
+      return { crowd: false, tw: tw, th: th, gap: gap, e: e };
+    }
+    // Too many tiles for one row between the score and the buttons: the
+    // controls move to their own row above the hand.
+    tw = Math.max(44, Math.min(72, Math.floor((L.innerW - 24 - (n - 1) * gap) / n)));
+    return { crowd: true, tw: tw, th: Math.floor(Math.min(84, L.seatH - 8 - 32 - 4 - e)), gap: gap, e: e };
+  }
+
+  /* ---------- rendering ---------- */
+  function renderSeat(i) {
+    var el = seats[i];
+    var p = game.players[i];
+    var n = p.hand.length;
+    var d = handDims(n);
+    var play = game.phase === 'play';
+    var lock = isLocked();
+    el.classList.toggle('crowd', d.crowd);
+
+    var active = document.activeElement;
+    var key = active && active.dataset && active.dataset.key && stage.contains(active) ? active.dataset.key : null;
+
+    el.querySelector('.score').innerHTML = '<b>' + p.score + '</b><span>' + pointsWord(p.score) + '</span>';
+
+    var hand = el.querySelector('.hand');
+    hand.style.setProperty('--tw', d.tw + 'px');
+    hand.style.setProperty('--th', d.th + 'px');
+    hand.style.setProperty('--e', d.e + 'px');
+    hand.style.setProperty('--g', d.gap + 'px');
+    hand.innerHTML = p.hand.map(function (c) {
+      return '<button type="button" class="tile' + (pops[c.id] ? ' pop' : '') + '" data-act="play" data-seat="' + i +
+        '" data-id="' + c.id + '" data-key="t' + c.id + '"' + ((!play || lock) ? ' disabled' : '') + '>' + tileHTML(c) + '</button>';
+    }).join('');
+
+    var showChal = play && !!game.pending && game.pending.player !== i;
+    var elapsed = win ? (win.frozen ? win.frozenAt : performance.now() - win.t0) : 0;
+    var overStyle = 'animation-delay:-' + Math.max(0, Math.round(elapsed)) + 'ms;' + (win && win.frozen ? 'animation-play-state:paused;' : '');
+    el.querySelector('.ctl').innerHTML =
+      '<button type="button" class="pill pass' + (p.pass ? ' on' : '') + '" data-act="pass" data-seat="' + i + '" data-key="p' + i +
+      '" aria-pressed="' + (p.pass ? 'true' : 'false') + '"' + ((!play || game.pending) ? ' disabled' : '') + '>' +
+      (p.pass ? 'Ждём соперника' : 'Нет идей') + '</button>' +
+      '<button type="button" class="pill chal' + (showChal ? '' : ' off') + '" data-act="chal" data-seat="' + i + '" data-key="c' + i + '"' +
+      (showChal ? '' : ' disabled tabindex="-1"') + '><span>Не засчитать</span>' +
+      (showChal ? '<span class="over" aria-hidden="true" style="' + overStyle + '">Не засчитать</span>' : '') + '</button>';
+
+    if (key) {
+      var again = stage.querySelector('[data-key="' + key + '"]');
+      if (again && !again.disabled) again.focus({ preventScroll: true });
+    }
+  }
+  function renderSeats() { renderSeat(0); renderSeat(1); pops = {}; }
+
+  function renderCentre() {
+    var theme = game.theme || '';
+    ['t0', 't1'].forEach(function (c, i) {
+      var t = centre.querySelector('.theme.' + c);
+      t.querySelector('.tt').textContent = theme;
+      t.querySelector('.msg').textContent = 'Не засчитано. Буква вернулась, и к ней ещё одна';
+      t.classList.toggle('showmsg', msgShow[i]);
+    });
+    var slots = centre.querySelectorAll('.slot');
+    for (var k = 0; k < 3; k++) {
+      var entry = game.played[k];
+      var s = slots[k];
+      if (entry) {
+        s.className = 'slot o' + entry.player;
+        s.innerHTML = '<div class="tile' + (flyIdx === k ? ' hid' : '') + '">' + tileHTML(entry.card) + '</div><i class="mark"></i>';
+      } else {
+        s.className = 'slot';
+        s.innerHTML = '';
+      }
+    }
+  }
+
+  function renderResult() {
+    var over = game.phase === 'roundEnd' || game.phase === 'gameEnd';
+    var wasHidden = result.hidden;
+    result.hidden = !over;
+    if (!over) return;
+    if (!wasHidden && result.dataset.phase === game.phase + game.round) return;
+    result.dataset.phase = game.phase + game.round;
+    var halves = result.querySelectorAll('.half');
+    for (var seat = 0; seat < 2; seat++) {
+      var half = halves[seat === 1 ? 0 : 1];
+      var me = game.players[seat], opp = game.players[1 - seat];
+      var html;
+      if (game.phase === 'gameEnd') {
+        var tie = game.winners.length > 1;
+        var won = game.winners.indexOf(seat) >= 0;
+        html = '<div><h2>' + (tie ? 'Ничья' : (won ? 'Победа' : 'Поражение')) + '</h2><p class="sub">' + me.score + ' против ' + opp.score + '</p></div>' +
+          '<div class="rr"><button type="button" class="btn main" data-act="next">Сыграть ещё</button></div>';
+      } else {
+        var lr = game.lastRound;
+        var tot = '<div class="tot">Всего: у тебя ' + me.score + ', у соперника ' + opp.score + '</div>';
+        var btn = '<button type="button" class="btn main" data-act="next">Дальше</button>';
+        if (lr.winner === seat) {
+          html = '<div><h2>Раунд твой</h2><p class="sub">Все буквы ушли</p></div><div class="rr">' + tot + btn + '</div>';
+        } else {
+          var cards = me.hand, k = cards.length;
+          var leftW = Math.min(L.innerW, 760) - 40 - 260 - 24;
+          var tw = Math.max(20, Math.min(40, Math.floor((leftW - (k - 1) * 4) / Math.max(k, 1))));
+          var th = Math.round(tw * 7 / 6);
+          var pts = lr.points[seat];
+          html = '<div><h2>Остались буквы</h2><div class="mini" style="--tw:' + tw + 'px;--th:' + th + 'px">' +
+            cards.map(function (c) { return '<div class="tile">' + tileHTML(c) + '</div>'; }).join('') +
+            '</div><p class="plus">+' + pts + ' ' + pointsWord(pts) + '</p></div><div class="rr">' + tot + btn + '</div>';
+        }
+      }
+      half.innerHTML = html;
+    }
+  }
+
+  function renderSheets() {
+    cover.hidden = !ui.cover;
+    rulesEl.hidden = !ui.rules;
+  }
+  function renderAll() {
+    renderSeats(); renderCentre(); renderResult(); renderSheets();
+  }
+
+  /* ---------- game flow ---------- */
+  function startWindow() {
+    if (win && win.timer) clearTimeout(win.timer);
+    win = { t0: performance.now(), frozen: false, timer: setTimeout(endWindow, WINDOW_MS) };
+  }
+  function cancelWindow() {
+    if (win && win.timer) clearTimeout(win.timer);
+    win = null;
+  }
+  function endWindow() {
+    win = null;
+    var res = game.settle();
+    if (res === 'theme') swapTheme(); else renderAll();
+  }
+  function swapTheme() {
+    renderSeats(); renderResult();
+    if (reduce.matches) { renderCentre(); return; }
+    centre.classList.add('out');
+    setTimeout(function () {
+      renderCentre();
+      requestAnimationFrame(function () { centre.classList.remove('out'); });
+    }, 160);
+  }
+
+  function onPlay(seat, id, btn) {
+    if (game.phase !== 'play' || isLocked()) return;
+    var hand = game.players[seat].hand;
+    if (!hand.some(function (c) { return c.id === id; })) return;
+    var r = btn.getBoundingClientRect();
+    var from = toStage(r.left + r.width / 2, r.top + r.height / 2);
+    var hs = btn.parentNode.style;
+    var clone = btn.cloneNode(true);
+    var fw = btn.offsetWidth, fh = btn.offsetHeight;
+    var card = game.play(seat, id);
+    if (!card) return;
+    startWindow();
+    var idx = game.played.length - 1;
+    flyIdx = idx;
+    renderSeats(); renderCentre();
+    var target = centre.querySelector('.slot[data-i="' + idx + '"] .tile');
+    if (!target) { flyIdx = -1; return; }
+    var tr = target.getBoundingClientRect();
+    var to = toStage(tr.left + tr.width / 2, tr.top + tr.height / 2);
+    var rot = seat === 1 ? 180 : 0;
+    clone.removeAttribute('data-act'); clone.removeAttribute('data-key'); clone.removeAttribute('disabled');
+    clone.className = 'tile';
+    clone.style.setProperty('--tw', hs.getPropertyValue('--tw'));
+    clone.style.setProperty('--th', hs.getPropertyValue('--th'));
+    clone.style.setProperty('--e', hs.getPropertyValue('--e'));
+    clone.style.left = (from.x - fw / 2) + 'px';
+    clone.style.top = (from.y - fh / 2) + 'px';
+    fly.appendChild(clone);
+    var sx = target.offsetWidth / fw, sy = target.offsetHeight / fh;
+    var done = function () {
+      clone.remove();
+      if (flyIdx === idx) flyIdx = -1;
+      var t = centre.querySelector('.slot[data-i="' + idx + '"] .tile');
+      if (t) t.classList.remove('hid');
+    };
+    var a = clone.animate([
+      { transform: 'translate(0px,0px) rotate(' + rot + 'deg) scale(1,1)' },
+      { transform: 'translate(' + (to.x - from.x) + 'px,' + (to.y - from.y) + 'px) rotate(' + rot + 'deg) scale(' + sx + ',' + sy + ')' }
+    ], { duration: reduce.matches ? 1 : 250, easing: 'ease-out', fill: 'forwards' });
+    a.onfinish = done;
+  }
+
+  function onChal(seat) {
+    if (game.phase !== 'play' || !game.pending || game.pending.player === seat) return;
+    cancelWindow();
+    var r = game.reject();
+    if (!r) return;
+    pops[r.card.id] = true; pops[r.penalty.id] = true;
+    msgShow[r.player] = true;
+    clearTimeout(msgTimer[r.player]);
+    msgTimer[r.player] = setTimeout(function () { msgShow[r.player] = false; renderCentre(); }, 2500);
+    renderAll();
+  }
+  function onPass(seat) {
+    if (game.phase !== 'play' || game.pending) return;
+    var changed = game.setPass(seat, !game.players[seat].pass);
+    if (changed) swapTheme(); else renderSeats();
+  }
+  function onNext() {
+    if (game.phase !== 'roundEnd' && game.phase !== 'gameEnd') return;
+    cancelWindow();
+    msgShow = [false, false];
+    game.startRound();
+    renderAll();
+  }
+
+  function act(t) {
+    var a = t.dataset.act, seat = Number(t.dataset.seat);
+    if (a === 'play') onPlay(seat, Number(t.dataset.id), t);
+    else if (a === 'pass') onPass(seat);
+    else if (a === 'chal') onChal(seat);
+    else if (a === 'next') onNext();
+    else if (a === 'start') { ui.cover = false; ui.rules = false; game.startRound(); renderAll(); }
+    else if (a === 'howto') { ui.rules = true; renderSheets(); }
+    else if (a === 'rulesok') { ui.rules = false; renderSheets(); }
+  }
+  // pointerdown so both players can touch at once; click only for keyboard activation.
+  stage.addEventListener('pointerdown', function (e) {
+    var t = e.target.closest('[data-act]');
+    if (!t || t.disabled) return;
+    e.preventDefault();
+    act(t);
+  });
+  stage.addEventListener('click', function (e) {
+    if (e.detail !== 0) return;
+    var t = e.target.closest('[data-act]');
+    if (t && !t.disabled) act(t);
+  });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  window.addEventListener('resize', function () { layout(); renderAll(); });
+
+  /* ---------- review states, reached by driving the core ---------- */
+  function playOut(w) {
+    while (game.phase === 'play' && game.players[w].hand.length) {
+      game.play(w, game.players[w].hand[0].id);
+      game.settle();
+    }
+  }
+  function setupState(s) {
+    if (s === 'mid') {
+      game.startRound();
+      game.play(0, game.players[0].hand[0].id); game.settle();
+      game.play(1, game.players[1].hand[0].id);
+      win = { t0: 0, frozen: true, frozenAt: 2000, timer: null };
+      ui.cover = false;
+    } else if (s === 'bighand') {
+      game.startRound();
+      for (var k = 0; k < 3; k++) { game.play(1, game.players[1].hand[0].id); game.settle(); }
+      for (var j = 0; j < 4; j++) { game.play(0, game.players[0].hand[0].id); game.reject(); }
+      ui.cover = false;
+    } else if (s === 'roundEnd') {
+      game.startRound(); playOut(1); ui.cover = false;
+    } else if (s === 'gameEnd') {
+      game.startRound();
+      for (var g = 0; g < 20 && game.phase !== 'gameEnd'; g++) {
+        playOut(0);
+        if (game.phase === 'roundEnd') game.startRound();
+      }
+      ui.cover = false;
+    } else if (s === 'rules') {
+      ui.rules = true;
+    }
+  }
+
+  layout();
+  if (stateParam) setupState(stateParam);
+  renderAll();
+})();
+</script>
+</body>
+</html>

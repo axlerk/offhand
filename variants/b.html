@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<title>Навскидку: Афиша</title>
+<style>
+  :root {
+    --yellow: #FFD12E;
+    --ink: #141414;
+    --blue: #2F49D1;
+    --paper: #F7F4EC;
+    --signal: #FF4B2B;
+    --sai-t: env(safe-area-inset-top, 0px);
+    --sai-r: env(safe-area-inset-right, 0px);
+    --sai-b: env(safe-area-inset-bottom, 0px);
+    --sai-l: env(safe-area-inset-left, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--ink);
+    font-family: system-ui, -apple-system, "Helvetica Neue", sans-serif;
+    font-stretch: condensed;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+  button {
+    font: inherit; color: inherit; background: none; border: 0;
+    cursor: pointer; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+  }
+  button:disabled { cursor: default; }
+  button:focus { outline: none; }
+  button:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+
+  /* ---------- Table ---------- */
+  #app {
+    height: 100vh; height: 100dvh;
+    display: grid;
+    grid-template-rows: minmax(0, 38fr) minmax(0, 24fr) minmax(0, 38fr);
+  }
+  @media (max-height: 700px) {
+    #app { grid-template-rows: minmax(0, 37fr) minmax(0, 26fr) minmax(0, 37fr); }
+  }
+  .field {
+    --hair: color-mix(in srgb, var(--t) 20%, transparent);
+    background: var(--f); color: var(--t);
+    display: flex; flex-direction: column;
+    min-height: 0;
+    padding: 6px calc(10px + var(--sai-r)) 4px calc(10px + var(--sai-l));
+  }
+  .field.s0 { --f: var(--yellow); --t: var(--ink); padding-bottom: calc(4px + var(--sai-b)); }
+  .field.s1 { --f: var(--blue); --t: var(--paper); transform: rotate(180deg); padding-bottom: calc(4px + var(--sai-t)); }
+
+  .top { display: flex; align-items: center; gap: 10px; height: 56px; flex: none; }
+  .score { display: flex; align-items: baseline; gap: 6px; flex: none; min-width: 92px; }
+  .score .num { font-size: 40px; line-height: 1; font-weight: 900; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .score .word { font-size: 14px; font-weight: 700; }
+  .aux { flex: 1; min-width: 0; height: 52px; }
+
+  .challenge {
+    position: relative; display: block; width: 100%; height: 100%;
+    background: var(--signal); color: var(--paper);
+    font-size: 19px; font-weight: 800; letter-spacing: -0.01em;
+    overflow: hidden;
+  }
+  .challenge:active { background: var(--paper); color: var(--signal); }
+  .challenge .bar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 7px;
+    background: var(--paper); transform-origin: 0 50%;
+    animation: drain 4s linear forwards;
+  }
+  .challenge:active .bar { background: var(--signal); }
+  @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  .msg {
+    display: flex; align-items: center; height: 100%; padding: 0 10px;
+    background: var(--signal); color: var(--paper);
+    font-size: 14px; line-height: 1.15; font-weight: 800;
+  }
+
+  .hand {
+    flex: 1; min-height: 0;
+    display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+  }
+  .tile {
+    flex: none; width: 20%; max-width: 84px; min-width: 64px;
+    height: 84px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+    border-left: 1px solid var(--hair);
+    color: var(--t);
+  }
+  .tile:nth-child(5n+1) { border-left-color: transparent; }
+  .tile .l { font-size: 64px; line-height: 0.82; font-weight: 900; letter-spacing: -0.04em; }
+  .pips { display: flex; gap: 3px; height: 6px; }
+  .pips i { display: block; width: 6px; height: 6px; background: currentColor; }
+  .hand.double .tile { height: 62px; gap: 5px; }
+  .hand.double .tile .l { font-size: 40px; }
+  .tile:active:not(:disabled) { background: var(--t); color: var(--f); }
+  .tile:disabled { opacity: 0.35; }
+  .tile.gone { visibility: hidden; }
+
+  .bottom { flex: none; height: 46px; display: flex; align-items: center; }
+  .pass {
+    min-height: 44px; padding: 0 10px; margin-left: -10px;
+    font-size: 17px; font-weight: 700;
+    text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px;
+  }
+  .pass:active:not(:disabled), .pass.on { background: var(--t); color: var(--f); text-decoration: none; }
+  .pass:disabled { opacity: 0.35; }
+
+  /* ---------- Band ---------- */
+  .band {
+    background: var(--ink); color: var(--paper);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 6px calc(14px + var(--sai-r)) 6px calc(14px + var(--sai-l));
+    min-height: 0;
+  }
+  .theme {
+    flex: 1; min-height: 0; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    text-align: center; font-weight: 700; line-height: 1.08;
+    text-wrap: balance;
+  }
+  .theme.t1 { transform: rotate(180deg); }
+  .theme span { display: block; }
+  .theme span.swap { animation: swap 450ms ease-out; }
+  @keyframes swap { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .slots { display: flex; gap: 12px; flex: none; padding: 4px 0; }
+  .slot {
+    width: 56px; height: 56px; flex: none;
+    border: 2px solid var(--paper);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 34px; font-weight: 900; line-height: 1;
+  }
+  @media (max-height: 700px) { .slot { width: 48px; height: 48px; font-size: 30px; } .slots { gap: 10px; padding: 2px 0; } }
+  .slot.by0 { background: var(--yellow); color: var(--ink); border-color: var(--yellow); }
+  .slot.by1 { background: var(--blue); color: var(--paper); border-color: var(--blue); }
+  .slot.by1 span { transform: rotate(180deg); }
+  .slot.hide span { visibility: hidden; }
+  .slot.hide { background: transparent; border-color: var(--paper); }
+  .fly {
+    position: fixed; z-index: 5; display: flex; align-items: center; justify-content: center;
+    font-weight: 900; line-height: 1; pointer-events: none; overflow: hidden;
+  }
+  .fly.by0 { background: var(--yellow); color: var(--ink); }
+  .fly.by1 { background: var(--blue); color: var(--paper); transform: rotate(180deg); }
+
+  /* ---------- Panels ---------- */
+  #panel { position: fixed; inset: 0; z-index: 10; display: none; }
+  #panel.open { display: flex; flex-direction: column; }
+  .sheet {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+    padding: calc(18px + var(--sai-t)) calc(20px + var(--sai-r)) calc(18px + var(--sai-b)) calc(20px + var(--sai-l));
+  }
+  .sheet.cover { background: var(--yellow); color: var(--ink); }
+  .sheet.rules { background: var(--blue); color: var(--paper); }
+  .sheet h1 {
+    font-weight: 900; letter-spacing: -0.055em; line-height: 0.9; white-space: nowrap;
+    margin-top: 8px; align-self: flex-start;
+  }
+  .cover .lead { font-size: 22px; line-height: 1.2; font-weight: 700; margin-top: 18px; max-width: 24em; text-wrap: pretty; }
+  .spacer { flex: 1; min-height: 12px; }
+  .block {
+    display: block; width: 100%; min-height: 64px;
+    background: var(--ink); color: var(--yellow);
+    font-size: 28px; font-weight: 900; letter-spacing: -0.02em;
+  }
+  .block:active { background: var(--yellow); color: var(--ink); outline: 3px solid var(--ink); outline-offset: -3px; }
+  .link {
+    display: block; margin: 8px auto 0; min-height: 48px; padding: 0 14px;
+    font-size: 18px; font-weight: 700;
+    text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px;
+  }
+  .link:active { background: var(--ink); color: var(--yellow); text-decoration: none; }
+  .rules h2 { font-size: 15vw; font-weight: 900; letter-spacing: -0.05em; line-height: 0.95; font-size: min(15vw, 8.5vh, 64px); }
+  .rules p { font-size: min(18px, 2.7vh); line-height: 1.25; font-weight: 600; margin-top: min(12px, 1.6vh); text-wrap: pretty; }
+  .rules .block { background: var(--paper); color: var(--ink); }
+  .rules .block:active { background: var(--ink); color: var(--paper); outline-color: var(--paper); }
+
+  .half {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    padding: 14px calc(20px + var(--sai-r)) 14px calc(20px + var(--sai-l));
+  }
+  .half.s0 { background: var(--yellow); color: var(--ink); padding-bottom: calc(14px + var(--sai-b)); }
+  .half.s1 { background: var(--blue); color: var(--paper); transform: rotate(180deg); padding-bottom: calc(14px + var(--sai-t)); }
+  .half h2 { font-size: min(17vw, 8vh, 72px); font-weight: 900; letter-spacing: -0.05em; line-height: 0.92; }
+  .half .sub { font-size: 22px; font-weight: 700; margin-top: 8px; }
+  .half .left { display: flex; flex-wrap: wrap; margin-top: 8px; }
+  .half .left .lt { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 54px; }
+  .half .left .lt b { font-size: 40px; line-height: 0.85; font-weight: 900; letter-spacing: -0.04em; }
+  .half .plus { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+  .half .plus b { font-size: 48px; line-height: 1; font-weight: 900; letter-spacing: -0.03em; }
+  .half .plus span { font-size: 20px; font-weight: 700; }
+  .half .total { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+  .half .block { background: var(--ink); color: var(--yellow); min-height: 56px; font-size: 24px; }
+  .half.s1 .block, .half.s0 .block { background: var(--ink); color: var(--paper); }
+  .half .block:active { background: var(--paper); color: var(--ink); outline-color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme span.swap { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <section class="field s1" id="f1" data-seat="1"></section>
+  <section class="band" id="band">
+    <div class="theme t1" id="th1"><span></span></div>
+    <div class="slots" id="slots"></div>
+    <div class="theme t0" id="th0"><span></span></div>
+  </section>
+  <section class="field s0" id="f0" data-seat="0"></section>
+</div>
+<div id="panel"></div>
+
+<script src="../src/core.js"></script>
+<script src="../src/letters.ru.js"></script>
+<script src="../src/themes.ru.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = NavskidkuCore;
+  var params = new URLSearchParams(location.search);
+  var seedRaw = params.get('seed');
+  var rng = (seedRaw !== null && seedRaw !== '' && isFinite(Number(seedRaw))) ? C.seededRng(Number(seedRaw)) : Math.random;
+  var game = C.createGame({
+    players: [{ name: '0' }, { name: '1' }],
+    themes: NavskidkuThemes, letters: NavskidkuLetters, rng: rng
+  });
+
+  var WINDOW_MS = 4000, MSG_MS = 2500;
+  var MSG_TEXT = 'Не засчитано. Буква вернулась, и к ней ещё одна';
+  var RULES = [
+    'В центре тема. У каждого пять букв.',
+    'Придумал слово на тему, которое начинается с твоей буквы, — нажми на букву и сразу скажи слово вслух.',
+    'Соперник может не засчитать ответ: буква вернётся, и к ней добавится ещё одна.',
+    'После трёх ответов тема меняется. Если идей нет у обоих, нажмите «Нет идей».',
+    'Раунд выигрывает тот, кто первым остался без букв. Остальным в счёт идут точки с оставшихся букв: чем проще буква, тем больше точек.',
+    'Игра идёт до 40 очков. Побеждает тот, у кого их меньше.'
+  ];
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var ui = { panel: null, rulesFrom: 'cover', win: null, timer: 0, frozen: false, locked: false,
+             msg: [false, false], msgTimer: [0, 0], fly: 0, shownTheme: null };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var fields = [$('f0'), $('f1')];
+  var app = $('app'), panel = $('panel');
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function button(cls, text, act) {
+    var b = el('button', cls, text);
+    b.type = 'button';
+    if (act) b.dataset.act = act;
+    return b;
+  }
+  function plural(n) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return 'очко';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'очка';
+    return 'очков';
+  }
+  function pips(weight) {
+    var p = el('span', 'pips');
+    for (var k = 0; k < weight; k++) p.appendChild(el('i'));
+    return p;
+  }
+
+  /* ---------- Rendering ---------- */
+  function challengeButton() {
+    var b = button('challenge', 'Не засчитать', 'reject');
+    var bar = el('i', 'bar');
+    if (ui.frozen) {
+      bar.style.animationPlayState = 'paused';
+      bar.style.animationDelay = '-2.3s';
+    }
+    b.appendChild(bar);
+    return b;
+  }
+
+  function renderField(i) {
+    var f = fields[i], p = game.players[i];
+    f.textContent = '';
+    if (game.phase === 'idle') return;
+
+    var top = el('div', 'top');
+    var score = el('div', 'score');
+    score.appendChild(el('span', 'num', String(p.score)));
+    score.appendChild(el('span', 'word', plural(p.score)));
+    var aux = el('div', 'aux');
+    if (ui.win && ui.win.owner !== i) aux.appendChild(challengeButton());
+    else if (ui.msg[i]) aux.appendChild(el('div', 'msg', MSG_TEXT));
+    top.appendChild(score);
+    top.appendChild(aux);
+
+    var hand = el('div', 'hand' + (p.hand.length > 5 ? ' double' : ''));
+    p.hand.forEach(function (card) {
+      var t = button('tile', '', 'tile');
+      t.dataset.card = String(card.id);
+      t.setAttribute('aria-label', card.letter);
+      t.appendChild(el('span', 'l', card.letter));
+      t.appendChild(pips(card.weight));
+      if (ui.locked) t.disabled = true;
+      hand.appendChild(t);
+    });
+
+    var bottom = el('div', 'bottom');
+    var pass = button('pass' + (p.pass ? ' on' : ''), p.pass ? 'Ждём соперника' : 'Нет идей', 'pass');
+    pass.setAttribute('aria-pressed', p.pass ? 'true' : 'false');
+    if (ui.win) pass.disabled = true;
+    bottom.appendChild(pass);
+
+    f.appendChild(top); f.appendChild(hand); f.appendChild(bottom);
+  }
+
+  function renderSlots() {
+    var s = $('slots');
+    s.textContent = '';
+    for (var k = 0; k < game.perTheme; k++) {
+      var entry = game.played[k];
+      var d = el('div', 'slot');
+      if (entry) {
+        d.classList.add('by' + entry.player);
+        if (ui.fly === entry.card.id) d.classList.add('hide');
+        d.dataset.card = String(entry.card.id);
+        d.appendChild(el('span', '', entry.card.letter));
+      }
+      s.appendChild(d);
+    }
+  }
+
+  function fitTheme(div) {
+    var span = div.firstChild;
+    var size = Math.min(26, Math.max(18, window.innerHeight * 0.032));
+    span.style.fontSize = size + 'px';
+    while (size > 14 && span.offsetHeight > div.clientHeight) {
+      size -= 1; span.style.fontSize = size + 'px';
+    }
+  }
+  function renderThemes(animate) {
+    ['th0', 'th1'].forEach(function (id) {
+      var div = $(id), span = div.firstChild;
+      span.textContent = game.theme || '';
+      span.classList.remove('swap');
+      fitTheme(div);
+      if (animate && !reduced) { void span.offsetWidth; span.classList.add('swap'); }
+    });
+    ui.shownTheme = game.theme;
+  }
+
+  function renderTable(animateTheme) {
+    renderField(0); renderField(1); renderSlots();
+    renderThemes(!!animateTheme);
+  }
+
+  function renderPanel() {
+    var p = ui.panel;
+    panel.textContent = '';
+    panel.classList.toggle('open', !!p);
+    app.inert = !!p;
+    if (!p) return;
+    var focusTarget = null;
+    if (p === 'cover') {
+      var s = el('section', 'sheet cover');
+      var h = el('h1', '', 'Навскидку');
+      s.appendChild(h);
+      s.appendChild(el('p', 'lead', 'Положите телефон между собой. Тема одна, буквы у каждого свои. Придумал слово на свою букву — жми на неё и говори вслух.'));
+      s.appendChild(el('div', 'spacer'));
+      focusTarget = button('block', 'Начать', 'start');
+      s.appendChild(focusTarget);
+      s.appendChild(button('link', 'Как играть', 'rules-open'));
+      panel.appendChild(s);
+      fitTitle(h);
+    } else if (p === 'rules') {
+      var r = el('section', 'sheet rules');
+      r.appendChild(el('h2', '', 'Как играть'));
+      RULES.forEach(function (t) { r.appendChild(el('p', '', t)); });
+      r.appendChild(el('div', 'spacer'));
+      focusTarget = button('block', 'Понятно', 'rules-close');
+      r.appendChild(focusTarget);
+      panel.appendChild(r);
+    } else if (p === 'end') {
+      panel.appendChild(endHalf(1));
+      panel.appendChild(endHalf(0));
+      focusTarget = panel.querySelector('.s0 .block');
+    }
+    if (focusTarget && !params.get('state')) focusTarget.focus({ preventScroll: true });
+  }
+
+  function fitTitle(h) {
+    var avail = h.parentNode.clientWidth - parseFloat(getComputedStyle(h.parentNode).paddingLeft) - parseFloat(getComputedStyle(h.parentNode).paddingRight);
+    var size = 200;
+    h.style.fontSize = size + 'px';
+        while (size > 20 && h.getBoundingClientRect().width > avail) { size -= 2; h.style.fontSize = size + 'px'; }
+  }
+
+  function endHalf(i) {
+    var g = game, over = g.phase === 'gameEnd';
+    var me = g.players[i].score, opp = g.players[1 - i].score;
+    var half = el('section', 'half s' + i);
+    if (!over) {
+      var won = g.lastRound.winner === i;
+      half.appendChild(el('h2', '', won ? 'Раунд твой' : 'Остались буквы'));
+      if (won) {
+        half.appendChild(el('p', 'sub', 'Все буквы ушли'));
+      } else {
+        var left = el('div', 'left');
+        g.players[i].hand.forEach(function (c) {
+          var lt = el('div', 'lt');
+          lt.appendChild(el('b', '', c.letter));
+          lt.appendChild(pips(c.weight));
+          left.appendChild(lt);
+        });
+        half.appendChild(left);
+        var n = g.lastRound.points[i];
+        var plus = el('div', 'plus');
+        plus.appendChild(el('b', '', '+' + n));
+        plus.appendChild(el('span', '', plural(n)));
+        half.appendChild(plus);
+      }
+      half.appendChild(el('div', 'spacer'));
+      half.appendChild(el('p', 'total', 'Всего: у тебя ' + me + ', у соперника ' + opp));
+      half.appendChild(button('block', 'Дальше', 'next'));
+    } else {
+      var draw = g.winners.length > 1;
+      var title = draw ? 'Ничья' : (g.winners.indexOf(i) >= 0 ? 'Победа' : 'Поражение');
+      half.appendChild(el('h2', '', title));
+      half.appendChild(el('p', 'sub', me + ' против ' + opp));
+      half.appendChild(el('div', 'spacer'));
+      half.appendChild(button('block', 'Сыграть ещё', 'again'));
+    }
+    return half;
+  }
+
+  /* ---------- Flight of a tile into its slot ---------- */
+  function fly(card, seat, fromRect, fromFont) {
+    var slotEl = $('slots').querySelector('[data-card="' + card.id + '"]');
+    if (!slotEl) { ui.fly = 0; return; }
+    if (reduced) { ui.fly = 0; slotEl.classList.remove('hide'); return; }
+    var to = slotEl.getBoundingClientRect();
+    var f = el('div', 'fly by' + seat, card.letter);
+    document.body.appendChild(f);
+    var toFont = parseFloat(getComputedStyle(slotEl).fontSize);
+    var start = { left: fromRect.left + 'px', top: fromRect.top + 'px', width: fromRect.width + 'px', height: fromRect.height + 'px', fontSize: fromFont + 'px' };
+    var end = { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px', fontSize: toFont + 'px' };
+    Object.assign(f.style, start);
+    var done = function () {
+      f.remove();
+      if (ui.fly === card.id) ui.fly = 0;
+      slotEl.classList.remove('hide');
+    };
+    var a = f.animate([start, end], { duration: 250, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+    a.onfinish = done; a.oncancel = done;
+  }
+
+  /* ---------- Game actions ---------- */
+  function openWindow(owner, card) {
+    clearTimeout(ui.timer);
+    ui.win = { owner: owner, card: card };
+    ui.locked = game.played.length >= game.perTheme || game.players[owner].hand.length === 0;
+    ui.timer = setTimeout(endWindow, WINDOW_MS);
+  }
+
+  function onTile(seat, id, tileEl) {
+    if (game.phase !== 'play' || ui.locked) return;
+    var rect = tileEl.getBoundingClientRect();
+    var fromFont = parseFloat(getComputedStyle(tileEl.querySelector('.l')).fontSize);
+    var card = game.play(seat, id);
+    if (!card) return;
+    ui.fly = card.id;
+    ui.msg[0] = ui.msg[1] = false;
+    clearTimeout(ui.msgTimer[0]); clearTimeout(ui.msgTimer[1]);
+    openWindow(seat, card);
+    renderTable(false);
+    fly(card, seat, rect, fromFont);
+  }
+
+  function endWindow() {
+    clearTimeout(ui.timer);
+    if (!ui.win) return;
+    ui.win = null; ui.locked = false; ui.frozen = false;
+    var r = game.settle();
+    if (r === 'roundEnd' || r === 'gameEnd') {
+      ui.panel = 'end'; renderTable(false); renderPanel();
+    } else if (r === 'theme') {
+      renderTable(true);
+    } else {
+      renderTable(false);
+    }
+  }
+
+  function onReject(seat) {
+    if (!ui.win || ui.win.owner === seat) return;
+    var res = game.reject();
+    if (!res) return;
+    clearTimeout(ui.timer);
+    ui.win = null; ui.locked = false; ui.frozen = false; ui.fly = 0;
+    document.querySelectorAll('.fly').forEach(function (n) { n.remove(); });
+    var o = res.player;
+    ui.msg[o] = true;
+    clearTimeout(ui.msgTimer[o]);
+    ui.msgTimer[o] = setTimeout(function () { ui.msg[o] = false; renderField(o); }, MSG_MS);
+    renderTable(false);
+  }
+
+  function onPass(seat) {
+    if (game.phase !== 'play' || ui.win) return;
+    var changed = game.setPass(seat, !game.players[seat].pass);
+    if (changed) renderTable(true); else renderField(seat);
+  }
+
+  function startRound() {
+    if (game.phase === 'idle' || game.phase === 'roundEnd' || game.phase === 'gameEnd') {
+      game.startRound();
+      ui.panel = null; ui.win = null; ui.locked = false; ui.frozen = false;
+      renderTable(true); renderPanel();
+    }
+  }
+
+  function dispatch(btn) {
+    var act = btn.dataset.act;
+    var fld = btn.closest('.field');
+    var seat = fld ? Number(fld.dataset.seat) : -1;
+    switch (act) {
+      case 'tile': onTile(seat, Number(btn.dataset.card), btn); break;
+      case 'reject': onReject(seat); break;
+      case 'pass': onPass(seat); break;
+      case 'start': case 'next': case 'again': startRound(); break;
+      case 'rules-open': ui.rulesFrom = 'cover'; ui.panel = 'rules'; renderPanel(); break;
+      case 'rules-close': ui.panel = (game.phase === 'idle') ? 'cover' : null; renderPanel(); break;
+    }
+  }
+
+  // pointerdown so two players can touch at once; click with detail 0 covers the keyboard
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest && e.target.closest('button');
+    if (!b || b.disabled) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    dispatch(b);
+  });
+  document.addEventListener('click', function (e) {
+    if (e.detail !== 0) return;
+    var b = e.target.closest && e.target.closest('button');
+    if (b && !b.disabled) dispatch(b);
+  });
+  document.addEventListener('touchstart', function () {}, { passive: true });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  window.addEventListener('resize', function () {
+    renderThemes(false);
+    var h = panel.querySelector('h1'); if (h) fitTitle(h);
+  });
+
+  /* ---------- Review states, reached by driving the core ---------- */
+  function firstId(s) { return game.players[s].hand[0].id; }
+  function emptySeat1() {
+    while (game.phase === 'play') { game.play(1, firstId(1)); game.settle(); }
+  }
+  function setup(state) {
+    if (!state) { ui.panel = 'cover'; return; }
+    if (state === 'rules') { ui.panel = 'rules'; return; }
+    game.startRound();
+    if (state === 'mid') {
+      game.play(0, firstId(0));
+      var c = game.play(1, firstId(1));
+      ui.win = { owner: 1, card: c }; ui.frozen = true; // no timer: the window stays open
+    } else if (state === 'bighand') {
+      for (var k = 0; k < 4; k++) { game.play(0, firstId(0)); game.reject(); }
+      for (var j = 0; j < 3; j++) { game.play(1, firstId(1)); game.settle(); }
+    } else if (state === 'roundEnd') {
+      emptySeat1(); ui.panel = 'end';
+    } else if (state === 'gameEnd') {
+      emptySeat1();
+      while (game.phase !== 'gameEnd') { game.startRound(); emptySeat1(); }
+      ui.panel = 'end';
+    }
+  }
+
+  setup(params.get('state'));
+  renderTable(false);
+  renderPanel();
+})();
+</script>
+</body>
+</html>

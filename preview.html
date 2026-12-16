@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Навскидку: три варианта интерфейса</title>
+<meta name="claude:search" content="Three interface prototypes of Navskidku, a Russian two-player word game for one phone lying between the players. Pick a variant, then tap your letter tiles when you think of a word on the shown theme. Variants: chalkboard letter cards, two-colour poster, wide table with wooden tiles. A category word game in the genre of Stop or Scattergories.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+  html, body { margin: 0; height: 100%; background: #141414; color: #f7f4ec; }
+  body { font-family: ui-rounded, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  main { box-sizing: border-box; min-height: 100%; padding: 28px 20px; display: flex; flex-direction: column; gap: 14px; justify-content: center; max-width: 460px; margin: 0 auto; }
+  h1 { font-size: 30px; line-height: 1.1; margin: 0 0 2px; font-weight: 800; }
+  p { margin: 0 0 10px; font-size: 16px; line-height: 1.4; opacity: .75; }
+  button { font: inherit; text-align: left; border: 0; padding: 18px 20px; cursor: pointer; display: block; width: 100%; }
+  button b { display: block; font-size: 21px; font-weight: 800; }
+  button span { display: block; font-size: 15px; line-height: 1.35; margin-top: 4px; opacity: .85; }
+  button:focus-visible { outline: 3px solid #f7f4ec; outline-offset: 3px; }
+  .a { background: #1e3b34; color: #eef0e8; border-radius: 14px; }
+  .b { background: #ffd12e; color: #141414; border-radius: 0; }
+  .c { background: #2a2438; color: #f3eee2; border-radius: 14px; outline: 1px solid #453d5a; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #141414; }
+  body.playing main { display: none; }
+  body.playing iframe { display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Навскидку</h1>
+  <p>Три варианта одного и того же стола. Чтобы вернуться к выбору, обнови страницу.</p>
+  <button class="a" data-src="variants/a.html"><b>A. Касса букв</b><span>Картонные буквы на школьной доске: гласные красные, согласные синие.</span></button>
+  <button class="b" data-src="variants/b.html"><b>B. Афиша</b><span>Два цветных поля и огромные буквы прямо на цвете.</span></button>
+  <button class="c" data-src="variants/c.html"><b>C. Широкий стол</b><span>Телефон лежит длинной стороной к каждому, фишки в один ряд.</span></button>
+</main>
+<iframe id="game" title="Игра"></iframe>
+<script>
+  for (const button of document.querySelectorAll('button[data-src]')) {
+    button.addEventListener('click', function () {
+      document.getElementById('game').src = button.dataset.src;
+      document.body.classList.add('playing');
+    });
+  }
+</script>
+</body>
+</html>
