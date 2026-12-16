@@ -48,3 +48,13 @@ letters a side; "Home" after a group game opens the cover. No console errors. `n
 ## Not checked
 
 A real iPhone: safe-area insets, the Home Screen install, the wake lock, two people touching at once.
+
+## Live
+
+`curl -I https://offhand.onegoodman.studio/` after the first deploy (2026-12-16): HTTP 200 with
+`content-security-policy` (as in `app/_headers`), `strict-transport-security: max-age=31536000`,
+`x-content-type-options: nosniff`, `referrer-policy: no-referrer`, `x-frame-options: DENY`,
+`cross-origin-opener-policy` and `cross-origin-resource-policy: same-origin`, `permissions-policy`,
+`cache-control: no-cache`. `/js/app.js`, `/sw.js`, `/manifest.webmanifest`, `/icons/icon-180.png` answer 200
+with the right content types; `/_headers` answers 404. Not checked on the live site yet: the service worker
+installing and the game opening offline.
