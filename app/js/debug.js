@@ -9,7 +9,7 @@ function playOut(game, seat) {
 }
 
 function fresh(api, mode, players) {
-  const deck = api.decks[0];
+  const deck = api.decks.find((d) => d.id === api.lang.id) || api.decks[0];
   const game = createGame({ players, deck, rng: api.rng });
   api.begin(mode, players, deck, game);
   game.startRound();

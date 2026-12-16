@@ -1,17 +1,17 @@
-// Navskidku: the controller. Screens, saved game, the challenge window.
+// Offhand: the controller. Screens, saved game, the challenge window.
 import { createGame, seededRng } from './core.js';
 import { decks } from './decks/index.js';
-import { pickLanguage } from './i18n/index.js';
+import { languages, pickLanguage } from './i18n/index.js';
 import { isLocalHost } from './dom.js';
 import { layoutStage } from './stage.js';
 import { createTable } from './table.js';
 import { coverScreen, setupScreen, rulesScreen, menuScreen, resultScreen } from './screens.js';
-import { readSave, writeSave, clearSave } from './store.js';
+import { readSave, writeSave, clearSave, readLanguage, writeLanguage } from './store.js';
 import { runDebugState } from './debug.js';
 
 const WINDOW_MS = 4000;
 
-const lang = pickLanguage(navigator.languages);
+const lang = pickLanguage(navigator.languages, readLanguage());
 const params = new URLSearchParams(location.search);
 const debugOn = isLocalHost();
 const seedParam = debugOn ? params.get('seed') : null;
@@ -21,6 +21,8 @@ const rng = seedParam !== null && seedParam !== '' && !isNaN(Number(seedParam))
 
 document.documentElement.lang = lang.id;
 document.title = lang.title;
+const appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+if (appTitle) appTitle.content = lang.title;
 
 const stage = document.getElementById('stage');
 const tableRoot = document.getElementById('table');
@@ -138,6 +140,8 @@ function buildOverlay(name) {
       const saved = readSave(decks, rng);
       return coverScreen({
         lang,
+        languages,
+        onLanguage: (id) => { writeLanguage(id); location.reload(); },
         deck: defaultDeck(),
         hasSave: !!saved,
         standalone: standalone(),
@@ -150,7 +154,7 @@ function buildOverlay(name) {
     case 'setup':
       return setupScreen({
         lang,
-        decks,
+        decks: [S.setupDeck],
         deck: S.setupDeck,
         count: S.setupCount,
         onCount: (n) => { S.setupCount = n; },

@@ -1,5 +1,5 @@
 // Offline cache. The build stamps the version and the file list below.
-const CACHE = 'navskidku-__VERSION__';
+const CACHE = 'offhand-__VERSION__';
 const ASSETS = __ASSETS__;
 
 self.addEventListener('install', (event) => {
@@ -12,7 +12,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((k) => k.startsWith('navskidku-') && k !== CACHE).map((k) => caches.delete(k))))
+        keys.filter((k) => k.startsWith('offhand-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

@@ -1,7 +1,7 @@
 // The saved game. Everything read back is validated; anything odd is dropped.
 import { createGame } from './core.js';
 
-const KEY = 'navskidku.v1';
+const KEY = 'offhand.v1';
 const MODES = ['duel', 'party'];
 
 export function clearSave() {
@@ -36,4 +36,19 @@ export function readSave(decks, rng) {
     clearSave();
     return null;
   }
+}
+
+// The language chosen on the cover. Only its id is kept; the caller checks it
+// against the list of languages.
+const LANG_KEY = 'offhand.lang';
+
+export function readLanguage() {
+  try {
+    const id = localStorage.getItem(LANG_KEY);
+    return typeof id === 'string' && /^[a-z-]{2,10}$/.test(id) ? id : null;
+  } catch (error) { return null; }
+}
+
+export function writeLanguage(id) {
+  try { localStorage.setItem(LANG_KEY, id); } catch (error) { /* storage blocked */ }
 }

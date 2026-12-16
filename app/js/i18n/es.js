@@ -1,0 +1,84 @@
+// Interface texts in Spanish. See ru.js for what each group is for.
+export default {
+  id: 'es',
+  name: 'Español',
+  title: 'Al vuelo',
+
+  points: ['punto', 'puntos', 'puntos'],
+  plural(n) {
+    return n === 1 ? 0 : 1;
+  },
+
+  cover: {
+    lead: 'Un tema para todos, letras distintas para cada uno. ¿Se te ocurre una palabra con una de las tuyas? Toca la letra y dila en voz alta.',
+    resume: 'Seguir la partida',
+    duel: 'Dos jugadores',
+    duelHint: 'El teléfono queda entre los dos',
+    party: 'En grupo',
+    partyHint: 'De dos a siete, todos del mismo lado',
+    rules: 'Cómo se juega',
+    install: 'Para jugar a pantalla completa, añade el juego a la pantalla de inicio: «Compartir» y luego «Añadir a pantalla de inicio».',
+  },
+
+  setup: {
+    title: '¿Cuántos jugadores?',
+    deck: 'Baraja',
+    fewer: 'Menos',
+    more: 'Más',
+    start: 'Empezar',
+    back: 'Atrás',
+  },
+
+  game: {
+    player: 'Jugador {n}',
+    pass: 'Sin ideas',
+    passWaiting: 'Falta el rival',
+    skip: 'Cambiar de tema',
+    reject: 'No vale',
+    rejected: 'No vale. La letra vuelve, y con ella otra más',
+    menu: 'Menú',
+  },
+
+  menu: {
+    resume: 'Seguir',
+    rules: 'Cómo se juega',
+    quit: 'Terminar la partida',
+    quitQuestion: '¿Terminar la partida? El marcador se perderá.',
+    quitYes: 'Terminar',
+    quitNo: 'Seguir jugando',
+  },
+
+  rules: {
+    title: 'Cómo se juega',
+    text: [
+      'En el centro hay un tema. Cada uno tiene cinco letras.',
+      'Piensa una palabra del tema que empiece por una de tus letras, toca esa letra y di la palabra enseguida.',
+      'Los demás pueden no dar por buena la respuesta. Entonces la letra vuelve y trae otra más.',
+      'Tras tres respuestas, el tema cambia. Si a nadie se le ocurre nada, se puede cambiar antes.',
+      'Gana la ronda quien se queda primero sin letras. Los demás suman los puntos de las letras que les quedan: cuanto más fácil es la letra, más puntos tiene.',
+      'Se juega hasta 40 puntos. Gana quien tenga menos.',
+    ],
+    close: 'Entendido',
+  },
+
+  round: {
+    won: 'La ronda es tuya',
+    wonHint: 'Te quedaste sin letras',
+    left: 'Te quedaron letras',
+    total: 'Total: tú {a}, tu rival {b}',
+    partyWon: 'La ronda es del jugador {n}',
+    partyTotal: 'total: {n}',
+    next: 'Seguir',
+  },
+
+  end: {
+    win: 'Victoria',
+    loss: 'Derrota',
+    draw: 'Empate',
+    versus: '{a} a {b}',
+    partyWin: 'Gana el jugador {n}',
+    partyDraw: 'Ganan los jugadores {list}',
+    again: 'Jugar otra vez',
+    home: 'Al inicio',
+  },
+};

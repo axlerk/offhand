@@ -1,0 +1,18 @@
+# Offhand: static files only, no Worker code and no bindings.
+# Deploy: npm run deploy.
+name = "offhand"
+compatibility_date = "2026-09-01"
+# Served only on the custom domain; the workers.dev URL is switched off.
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "offhand.onegoodman.studio"
+custom_domain = true
+
+[assets]
+directory = "./dist"
+
+# Invocation logs stay off: nothing here needs them.
+[observability]
+enabled = false

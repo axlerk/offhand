@@ -13,14 +13,15 @@ function panel() {
 }
 
 // ---------- Cover ----------
-// o: { lang, deck, hasSave, standalone, onResume, onDuel, onParty, onRules }
+// o: { lang, languages, onLanguage, deck, hasSave, standalone, onResume, onDuel, onParty, onRules }
 export function coverScreen(o) {
   const t = o.lang;
   const root = overlay('cover');
   const box = panel();
   const brand = h('h1', 'brand');
   brand.setAttribute('aria-label', t.title);
-  Array.from(t.title.toUpperCase()).forEach((ch) => brand.append(letterCard(ch, isVowel(o.deck, ch))));
+  Array.from(t.title.toUpperCase()).forEach((ch) => brand.append(
+    ch === ' ' ? h('span', 'gap') : letterCard(ch, isVowel(o.deck, ch))));
   const stack = h('div', 'stack');
   if (o.hasSave) {
     const resume = button('btn big', t.cover.resume);
@@ -41,6 +42,19 @@ export function coverScreen(o) {
   stack.append(rules);
   box.append(brand, h('p', 'lead', t.cover.lead), stack);
   root.append(box);
+  if (o.languages.length > 1) {
+    const langs = h('div', 'langs');
+    o.languages.forEach((l) => {
+      const b = button('btn quiet small', l.name);
+      b.lang = l.id;
+      const on = l.id === t.id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (!on) bind(b, () => o.onLanguage(l.id));
+      langs.append(b);
+    });
+    root.append(langs);
+  }
   if (!o.standalone) root.append(h('p', 'install', t.cover.install));
   return root;
 }

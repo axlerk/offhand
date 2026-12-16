@@ -1,6 +1,6 @@
 {
-  "name": "Навскидку",
-  "short_name": "Навскидку",
+  "name": "Offhand",
+  "short_name": "Offhand",
   "display": "standalone",
   "orientation": "portrait",
   "start_url": "./",

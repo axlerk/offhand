@@ -30,8 +30,16 @@ test('every interface language has the same keys as the first', () => {
 });
 
 test('language choice, placeholders and Russian plurals', () => {
-  assert.strictEqual(pickLanguage(['es-AR', 'ru-RU']).id, 'ru');
-  assert.strictEqual(pickLanguage(['xx']).id, languages[0].id);
+  assert.strictEqual(pickLanguage(['es-AR', 'ru-RU']).id, 'es');
+  assert.strictEqual(pickLanguage(['de', 'ru-RU']).id, 'ru');
+  assert.strictEqual(pickLanguage(['xx']).id, 'en');
+  assert.strictEqual(pickLanguage(['ru'], 'es').id, 'es');
+  assert.strictEqual(pickLanguage(['ru'], 'zz').id, 'ru');
+  for (const language of languages) {
+    assert.ok(decks.some((d) => d.id === language.id), language.id + ' has a deck');
+    assert.ok(points(language, 1).endsWith(language.points[0]));
+    assert.ok(points(language, 5).endsWith(language.points[language.plural(5)]));
+  }
   assert.strictEqual(fill('{a} против {b}', { a: 3, b: 41 }), '3 против 41');
   const lang = languages[0];
   const word = (n) => points(lang, n).split(' ')[1];
