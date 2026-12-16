@@ -17,7 +17,7 @@ export default {
     party: 'En grupo',
     partyHint: 'De dos a siete, todos del mismo lado',
     rules: 'Cómo se juega',
-    install: 'Para jugar a pantalla completa, añade el juego a la pantalla de inicio: «Compartir» y luego «Añadir a pantalla de inicio».',
+    install: 'Para jugar a pantalla completa, pon el juego en la pantalla de inicio: toca «Compartir» y elige la opción de la pantalla de inicio.',
   },
 
   setup: {
