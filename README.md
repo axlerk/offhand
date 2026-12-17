@@ -77,15 +77,16 @@ npm run build
 To look at it locally, serve `app/` with any static server on `localhost`. There `?state=<name>` opens a review
 state (`app/js/debug.js` lists them) and `?seed=<n>` fixes the shuffle; neither works on another host.
 
-To run the browser layout checks, open `http://localhost:8000/layout.html` at the default font size.
-Serve a temporary copy so the repository and private decks stay outside the web root.
+Layout is checked in a real browser, so it is not part of `npm test`. Run it before pushing a change to CSS
+or to the table:
 
 ```sh
-review=$(mktemp -d)
-cp -R app "$review/app"
-cp test/layout.html "$review/"
-python3 -m http.server 8000 --bind 127.0.0.1 --directory "$review"
+npm run test:layout
 ```
+
+It serves only `app/` and `test/layout.html`, opens headless Chrome (or the binary in `CHROME`), rotates live
+duel and group games through phone and tablet sizes and fails on overflow. Add `-- --shots <dir>` to also save
+screenshots of the review states in Russian and English for a design review.
 
 ## Adding a language
 

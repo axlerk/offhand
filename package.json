@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
+    "test:layout": "node scripts/layout-check.js",
     "build": "node scripts/build.js",
     "build:ci": "npm test && npm run build",
     "deploy": "npm run build:ci && npx wrangler deploy"
