@@ -347,14 +347,24 @@ function onSkip() {
 
 // ---------- Keeping the screen awake ----------
 let lock = null;
+let asking = false;
 
+// show() can run twice in a row; a second request made before the first
+// answers would leave a sentinel nobody releases.
 async function wake() {
-  if (!('wakeLock' in navigator) || lock || document.visibilityState !== 'visible') return;
+  if (!('wakeLock' in navigator) || lock || asking || document.visibilityState !== 'visible') return;
+  asking = true;
   try {
     const sentinel = await navigator.wakeLock.request('screen');
-    lock = sentinel;
-    sentinel.addEventListener('release', () => { if (lock === sentinel) lock = null; });
+    if (!S.game) {
+      // The table was left while the request was pending.
+      sentinel.release().catch(() => { /* already released */ });
+    } else {
+      lock = sentinel;
+      sentinel.addEventListener('release', () => { if (lock === sentinel) lock = null; });
+    }
   } catch (error) { /* not allowed or not supported */ }
+  asking = false;
 }
 
 function unwake() {
