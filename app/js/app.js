@@ -203,6 +203,7 @@ function buildOverlay(name) {
 
 function show(name) {
   S.screen = name;
+  if (applyUpdate()) return;
   const built = name ? buildOverlay(name) : null;
   if (built) overlayRoot.replaceChildren(built); else overlayRoot.replaceChildren();
   overlayRoot.hidden = !built;
@@ -396,6 +397,30 @@ if (matchMedia('(display-mode: standalone)').matches) {
 }
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+// ---------- Offline updates ----------
+let updatePending = false;
+function applyUpdate() {
+  if (!updatePending || S.screen !== 'cover' || document.querySelector('dialog[open]')) return false;
+  updatePending = false;
+  location.reload();
+  return true;
+}
+
+if ('serviceWorker' in navigator && !isLocalHost()) {
+  const workers = navigator.serviceWorker;
+  let controlled = !!workers.controller;
+  workers.addEventListener('controllerchange', () => {
+    // The first install takes control of an already fresh page.
+    if (controlled) {
+      updatePending = true;
+      applyUpdate();
+    }
+    controlled = true;
+  });
+  document.addEventListener('close', applyUpdate, true);
+  workers.register('sw.js').catch(() => { /* offline support is optional */ });
+}
+
 // ---------- Start ----------
 S.setupDeck = defaultDeck();
 
@@ -416,8 +441,4 @@ if (stateParam) {
   if (!runDebugState(stateParam, api)) show('cover');
 } else {
   show('cover');
-}
-
-if ('serviceWorker' in navigator && !isLocalHost()) {
-  navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
 }

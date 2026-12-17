@@ -57,7 +57,9 @@ current cycle without changing the active theme or the order of existing cards. 
 or sorting changes the meaning of saved indices. Removing themes invalidates longer saves.
 
 A service worker caches the app for offline play. `scripts/build.js` copies `app/` to `dist/` and stamps the
-worker with a content hash, so a changed file means a new cache.
+worker with a content hash, so a changed file means a new cache. When an updated worker takes control,
+the cover reloads once. During play, setup, rules or password entry, the reload waits for the cover.
+The first installation does not reload the page.
 
 ```
 app/js/core.js      rules of the game, no DOM; covered by test/core.test.js
