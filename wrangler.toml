@@ -1,6 +1,7 @@
-# Offhand: static files only, no Worker code and no bindings.
+# The Worker handles the online table. All other routes serve static assets.
 # Deploy: npm run deploy.
 name = "offhand"
+main = "worker/index.js"
 compatibility_date = "2026-09-01"
 # Served only on the custom domain; the workers.dev URL is switched off.
 workers_dev = false
@@ -12,6 +13,16 @@ custom_domain = true
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/online"]
+
+[[durable_objects.bindings]]
+name = "HALL"
+class_name = "Hall"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hall"]
 
 # Invocation logs stay off: nothing here needs them.
 [observability]
