@@ -140,6 +140,12 @@ button.tile:disabled { opacity: .5; cursor: default; }
   width: 100%; margin-inline: auto;
 }
 @media (orientation: portrait) {
+  /* Centre both hands on the physical screen. Standalone WebKit may
+     already reserve part of the lower margin outside the viewport. */
+  .duel {
+    --edge: max(var(--e-t) + 0.5rem, var(--e-b));
+    padding-block: var(--edge) max(0.5rem, var(--edge) - var(--screen-gap, 0px));
+  }
   .seat, .online-hand { container-type: inline-size; }
   .acts .btn { padding-inline: min(1rem, 4cqw); }
   .hand, .online-hand .tile {

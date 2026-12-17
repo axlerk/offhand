@@ -126,6 +126,23 @@
   await online('voice');
   await online('text');
 
+  // The home-screen viewport may end above the physical bottom edge.
+  const duel = await load('duel-mid');
+  const board = duel.querySelector('.duel');
+  board.style.setProperty('--e-t', '59px');
+  board.style.setProperty('--e-b', '34px');
+  frame.width = 393;
+  for (const gap of [0, 34, 59]) {
+    frame.height = 852 - gap;
+    board.style.setProperty('--screen-gap', gap + 'px');
+    await paint();
+    const top = board.querySelector('.s1 .tile').getBoundingClientRect().top;
+    const bottom = 852 - board.querySelector('.s0 .tile').getBoundingClientRect().bottom;
+    if (top <= 59 || Math.abs(top - bottom) > 1) {
+      failures.push('portrait duel, screen gap ' + gap + ': margins ' + top + ' / ' + bottom);
+    }
+  }
+
   for (const state of ['duel-mid', 'duel-bighand', 'party7-mid', 'party7-bighand']) {
     const doc = await load(state);
     const table = doc.querySelector('.table');
