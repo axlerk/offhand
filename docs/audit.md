@@ -1,5 +1,21 @@
 # Audit
 
+## Adaptive tablet sizing, 2026-12-17
+
+- The interface grows up to 45% when the short side exceeds 480 CSS pixels and the
+  long side exceeds 810. The shared board keeps its portrait coordinates in either
+  orientation. Card flights convert screen distances back to board coordinates.
+- Compared 13 local states before and after in Chrome at 393 × 852, 440 × 956 and
+  852 × 393. Visible element bounds matched. Also checked 600 × 980, 700 × 810,
+  768 × 1024, 820 × 1180, 1024 × 1366 and 1180 × 820. The Russian cover wordmark
+  extends past the panel on wide screens but stays within the viewport.
+- At 820 × 1180, duel cards measured about 125 × 158 CSS pixels. Party cards
+  measured 111 × 139 with three players and 80 × 101 with seven. Online cards
+  measured 119 pixels wide. Checked the online lobby, hands, typed draft and
+  pause menu in Russian, English and Spanish in two isolated browser profiles.
+- Local build passed 42 tests. Physical iPad checks for standalone safe areas,
+  text sharpness, the software keyboard and touch interactions remain outstanding.
+
 ## Online duel review, 2026-12-17
 
 ### Access, data and lifecycle

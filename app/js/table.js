@@ -1,6 +1,7 @@
 // The game board: two seats facing each other (duel) or a column of players
 // (party). It only draws; the rules live in core.js and the timing in app.js.
 import { h, bind, anim, button } from './dom.js';
+import { uiScale } from './stage.js';
 import { fillCard, staticCard } from './cards.js';
 import { fill, points } from './i18n/index.js';
 
@@ -22,8 +23,9 @@ function flip(el, fromRect, ms) {
   if (!b.w) return;
   // Rectangles use screen axes. Translate in the destination parent's
   // axes, undoing the stage rotation and the far player's half turn.
-  let x = a.x - b.x;
-  let y = a.y - b.y;
+  const scale = uiScale();
+  let x = (a.x - b.x) / scale;
+  let y = (a.y - b.y) / scale;
   if (el.closest('#stage.land')) [x, y] = [y, -x];
   if (el.closest('.seat.s1')) [x, y] = [-x, -y];
   anim(el, [
@@ -265,8 +267,11 @@ export function createTable(root, o) {
   function fitDuel(game) {
     const W = root.clientWidth;
     const H = root.clientHeight;
-    const inner = W - 24;
-    const tw1 = Math.min(72, (inner - 4 * 8) / 5);
+    // Larger screens can also use more of the row for cards. Reserve
+    // rounding space so a fractional stage width never wraps the fifth card.
+    const extra = uiScale() - 1;
+    const inner = W - 24 - (extra > 0 ? 1 : 0);
+    const tw1 = Math.min(72 + extra * 32, (inner - 4 * 8) / 5);
     const sw = H <= 740 ? 56 : 62;
     el.style.setProperty('--sw', sw + 'px');
     el.style.setProperty('--sh', sw * RATIO + 'px');
@@ -278,6 +283,7 @@ export function createTable(root, o) {
       if (n > 5) {
         const per = Math.ceil(n / 2);
         tw = Math.max(44, Math.min(tw1 * 0.84, (inner - (per - 1) * 8) / per));
+        if (extra > 0) tw = Math.floor(tw);
         maxW = per * tw + (per - 1) * 8 + 'px';
       }
       const th = tw * RATIO;
@@ -312,7 +318,7 @@ export function createTable(root, o) {
     el.style.setProperty('--sh', sw * RATIO + 'px');
     const rowsH = rowsEl.clientHeight;
     const rowH = rowsH / count;
-    const th = Math.min(78, Math.max(32, rowH - 10));
+    const th = Math.min(78 + (uiScale() - 1) * 40, Math.max(32, rowH - 10));
     const gap = 6;
     rows.forEach((r, i) => {
       const n = game.players[i].hand.length;

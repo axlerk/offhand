@@ -317,6 +317,10 @@ button.tile:disabled { opacity: .5; cursor: default; }
 .unlock input { font: 18px var(--font); padding: 10px; border-radius: 8px; width: 100%; user-select: text; }
 .unlock [role=alert] { color: var(--yellow); }
 
+/* The dialog and online UI live outside the rotated stage. Leave the
+   visual viewport wrapper unscaled so the keyboard offset stays in pixels. */
+.unlock, .online-board, .online-form { zoom: var(--ui-scale, 1); }
+
 /* Each online player holds their own device, even in landscape. */
 .online {
   position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
@@ -342,7 +346,7 @@ button.tile:disabled { opacity: .5; cursor: default; }
 .online-answers div { flex: 1; min-width: 0; }
 .online-answers strong { display: block; font-size: 20px; }
 .online-hand { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; }
-.online-hand .tile { --tw: min(16vw, 68px); --th: calc(var(--tw) * 1.32); --fs: calc(var(--tw) * .7); }
+.online-hand .tile { --tw: min(16vw, calc(68px + (var(--ui-scale, 1) - 1) * 32px)); --th: calc(var(--tw) * 1.32); --fs: calc(var(--tw) * .7); }
 .online-form { padding-top: 8px; }
 .online-form input {
   min-width: 0; flex: 1; font: 600 18px var(--font); color: var(--ink); background: var(--paper);
