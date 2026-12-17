@@ -18,19 +18,36 @@
     return frame.contentDocument;
   }
 
-  // Both columns of the landscape cover must stay inside the safe area.
-  frame.width = 852;
-  frame.height = 393;
-  const cover = (await load()).querySelector('.cover');
-  if (!cover) {
-    failures.push('cover 852×393 missing');
-  } else {
-    cover.style.setProperty('--e-l', '59px');
-    cover.style.setProperty('--e-r', '59px');
-    await paint();
-    for (const selector of ['.brand', '.stack']) {
-      const rect = cover.querySelector(selector).getBoundingClientRect();
-      if (rect.left < 59 || rect.right > 852 - 59) failures.push('cover 852×393 safe area ' + selector);
+  // Every screen keeps its text and controls out of the system insets: the
+  // Dynamic Island and home indicator in portrait, the island on a side in
+  // landscape. Content that scrolls is only checked across.
+  const insets = [
+    [393, 852, { t: 59, r: 0, b: 34, l: 0 }],
+    [852, 393, { t: 0, r: 59, b: 21, l: 59 }],
+    [568, 320, { t: 0, r: 44, b: 21, l: 44 }],
+  ];
+  const screens = ['', 'setup', 'rules', 'menu', 'duel-mid', 'party7-mid', 'duel-roundEnd', 'party-gameEnd'];
+  for (const [width, height, e] of insets) {
+    frame.width = width;
+    frame.height = height;
+    for (const state of screens) {
+      const doc = await load(state);
+      const root = doc.documentElement.style;
+      for (const side of 'trbl') root.setProperty('--e-' + side, e[side] + 'px');
+      await paint();
+      const parts = doc.querySelectorAll('#stage :is(button, .tile, h1, h2, p, .theme, .ptheme)');
+      for (const el of parts) {
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || el.closest('[hidden], .brand .tile')) continue;
+        const screen = el.closest('.overlay, .table');
+        const scrolls = screen && screen.scrollHeight > screen.clientHeight + 1;
+        const across = rect.left >= e.l - 0.5 && rect.right <= width - e.r + 0.5;
+        const down = scrolls || (rect.top >= e.t - 0.5 && rect.bottom <= height - e.b + 0.5);
+        if (!across || !down) {
+          failures.push((state || 'cover') + ' ' + width + '×' + height + ' safe area ' +
+            el.tagName.toLowerCase() + '.' + el.className + ' "' + el.textContent.trim().slice(0, 16) + '"');
+        }
+      }
     }
   }
 

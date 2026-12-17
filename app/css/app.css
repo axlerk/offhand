@@ -461,6 +461,7 @@ button.tile:disabled { opacity: .5; cursor: default; }
   }
   .rows { grid-area: 1 / 2 / -1; }
   .ptop { min-height: 0; padding-top: 2.5rem; }
+  .ptop .menubtn { left: 0; } /* a side inset can start right at the board edge */
   .ptheme { height: 100%; margin: 0; overflow-wrap: anywhere; }
   .pshelf { container-type: inline-size; gap: 0.5rem; padding-inline: 0.5rem; }
   .pshelf .slot { --sw: min(3.875rem, 15cqh, (100cqw - 1rem) / 3); }
