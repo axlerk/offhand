@@ -25,6 +25,7 @@ export default {
   },
 
   online: {
+    typedRule: 'Tap a letter, complete a word that fits the theme and tap Send. Your opponent can play while you type.',
     title: 'Online duel',
     hint: 'One device each',
     waiting: 'Waiting for a second player',

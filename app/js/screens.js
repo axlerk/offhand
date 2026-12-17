@@ -128,7 +128,9 @@ export function rulesScreen(o) {
   const root = overlay('rules');
   const box = panel();
   box.append(h('h2', 'title', t.rules.title));
-  t.rules.text.forEach((line) => box.append(h('p', '', line)));
+  const lines = t.rules.text.slice();
+  if (o.typed) lines[1] = t.online.typedRule;
+  lines.forEach(line => box.append(h('p', '', line)));
   const close = button('btn big', t.rules.close);
   bind(close, o.onClose);
   box.append(close);
@@ -137,34 +139,36 @@ export function rulesScreen(o) {
 }
 
 // ---------- Menu ----------
-// o: { lang, onResume, onRules, onLeave, onQuit }
 export function menuScreen(o) {
-  const t = o.lang;
   const root = overlay('menu');
-  const box = panel();
-  const stack = h('div', 'stack');
-  const resume = button('btn big', t.menu.resume);
-  bind(resume, o.onResume);
-  const rules = button('btn quiet', t.menu.rules);
-  bind(rules, o.onRules);
-  const quit = button('btn quiet', t.menu.quit);
-  const leave = button('btn quiet leave', t.menu.leave);
-  bind(leave, o.onLeave);
-  stack.append(resume, rules, leave, quit);
-  box.append(stack);
-  bind(quit, () => {
-    const ask = h('p', 'lead', t.menu.quitQuestion);
-    const yes = button('btn big', t.menu.quitYes);
-    bind(yes, o.onQuit);
-    const no = button('btn quiet', t.menu.quitNo);
-    bind(no, o.onResume);
-    const again = h('div', 'stack');
-    again.append(no, yes);
-    box.replaceChildren(ask, again);
-    no.focus();
-  });
-  root.append(box);
+  root.append(menuPanel(o));
   return root;
+}
+
+// Shared by the local overlay and the online board.
+export function menuPanel(o) {
+  const t = o.lang.menu;
+  const box = panel();
+  const stack = h('div', 'stack menu-actions');
+  const item = (label, cls, handler) => {
+    const b = button('btn ' + cls, label);
+    b.onclick = handler;
+    return b;
+  };
+  function confirmQuit() {
+    const no = item(t.quitNo, 'on', o.onResume);
+    stack.replaceChildren(no, item(t.quitYes, 'quit', o.onQuit));
+    box.replaceChildren(h('p', 'lead', o.quitQuestion || t.quitQuestion), stack);
+    no.focus();
+  }
+  stack.append(
+    item(t.resume, 'on', o.onResume),
+    item(t.rules, 'quiet', o.onRules),
+    item(t.leave, 'quiet leave', o.onLeave),
+    item(t.quit, 'quit', confirmQuit));
+  box.append(stack);
+  if (o.hint) box.append(h('p', 'menu-hint', o.hint));
+  return box;
 }
 
 // ---------- Round and game end ----------

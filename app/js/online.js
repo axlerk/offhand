@@ -1,3 +1,4 @@
+import { menuPanel, rulesScreen } from './screens.js';
 import { layout } from './protocol.js';
 import { h, button } from './dom.js';
 import { fillCard } from './cards.js';
@@ -160,6 +161,28 @@ export function openOnline(lang, deckId, onLeave) {
     }
   }
 
+  function setMenu(open) {
+    menu = open;
+    hall.send({ type: 'pause', paused: menu });
+    render();
+  }
+
+  function pausedPanel() {
+    const panel = menuPanel({
+      lang, hint: t.leave, quitQuestion: t.quit,
+      onResume: () => setMenu(false),
+      onLeave: leave,
+      onQuit: () => hall.send({ type: 'quit' }),
+      onRules: () => {
+        const rules = rulesScreen({ lang, typed: state.mode === 'text',
+          onClose: () => rules.replaceWith(panel) });
+        panel.replaceWith(rules);
+        board.scrollTop = 0;
+      },
+    });
+    return panel;
+  }
+
   function render() {
     clearInterval(timer);
     const { seat, game: g, mode, connected, ready } = state;
@@ -171,20 +194,19 @@ export function openOnline(lang, deckId, onLeave) {
       render();
     }, 'quiet small');
     toggle.setAttribute('aria-pressed', String(enabled[mode]));
-    top.append(g ? action(menu ? lang.menu.resume : lang.game.menu, () => {
-      menu = !menu;
-      hall.send({ type: 'pause', paused: menu });
-      render();
-    }, 'quiet small') : action(lang.setup.back, leave, 'quiet small'), toggle);
-    board.replaceChildren(top);
     form.hidden = !draft || menu || !ready;
     if (menu && g) {
-      board.append(h('p', 'lead', t.leave), action(lang.menu.leave, leave),
-        action(lang.menu.quit, () => {
-          if (confirm(t.quit)) hall.send({ type: 'quit' });
-        }, 'quiet'));
+      // Keep rules, scroll position and confirmation intact on peer updates.
+      top.classList.add('paused');
+      top.append(toggle);
+      const current = board.querySelector('.online-bar.paused');
+      if (current) current.replaceWith(top);
+      else board.replaceChildren(top, pausedPanel());
       return;
     }
+    top.append(g ? action(lang.game.menu, () => setMenu(true), 'quiet small')
+      : action(lang.setup.back, leave, 'quiet small'), toggle);
+    board.replaceChildren(top);
     if (!g) {
       board.append(h('h2', 'title', t.title), h('p', 'lead', connected ? t.ready : t.waiting));
       settings();

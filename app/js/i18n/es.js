@@ -25,6 +25,7 @@ export default {
   },
 
   online: {
+    typedRule: 'Toca una letra, completa una palabra del tema y pulsa «Enviar». Tu rival puede responder mientras escribes.',
     title: 'Duelo en línea',
     hint: 'Cada uno desde su dispositivo',
     waiting: 'Esperando al segundo jugador',
