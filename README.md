@@ -20,7 +20,11 @@ requires the password each time. Ending a game clears only the selected deck's g
 
 Each deck keeps its own shuffled theme order and position on the device across games and modes.
 Even skipped themes count as seen. After a full pass, the last 20% of themes move into the second half
-of the next shuffle. History stores indices only and resets if the deck size changes or site data is cleared.
+of the next shuffle.
+
+Saved games and theme history store a theme as its index in the deck, never its text. Rewording a theme
+keeps every save. Adding or removing a theme changes the deck size, which drops that deck's saved game and
+history. Do not reorder themes: a save would then point at other themes.
 
 A service worker caches the app for offline play. `scripts/build.js` copies `app/` to `dist/` and stamps the
 worker with a content hash, so a changed file means a new cache.
@@ -67,9 +71,8 @@ Checks and device limitations are recorded in [docs/audit.md](docs/audit.md).
 ## Argentine Spanish deck
 
 Select Español and toggle Argentina 🔒 on the cover. Starting or restoring this deck requires
-the password. The offline cache contains the encrypted file. Saves use theme indices, so keep
-the theme order stable when updating the deck. Anyone can download the ciphertext and try
-passwords offline. Use a long random password and keep a separate backup.
+the password. The offline cache contains the encrypted file. Anyone can download the ciphertext
+and try passwords offline. Use a long random password and keep a separate backup.
 
 The local directory `private/` is ignored by Git. It holds the original TSV, converted
 `es-ar.js` module and `password.txt`. Run `node scripts/pack-deck.js` after editing the

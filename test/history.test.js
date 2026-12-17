@@ -152,3 +152,36 @@ test('legacy saves migrate only when their own deck is written successfully', ()
   assert.deepEqual(openSlot(es).saved.game.snapshot(), game.snapshot());
   assert.deepEqual(openSlot(ru).saved.game.snapshot(), russian.snapshot());
 });
+
+test('a reworded theme keeps the saved game, and saves hold no theme text', () => {
+  const entries = storage();
+  for (const deck of all) {
+    const game = createGame({ players: 2, deck, rng: seededRng(5) });
+    game.startRound();
+    openSlot(deck).write('duel', 2, game.snapshot());
+    const raw = entries.get('offhand.deck.v2.' + deck.id);
+    assert.ok(deck.themes.every(theme => !raw.includes(JSON.stringify(theme))));
+    const at = deck.themes.indexOf(game.theme);
+    const reworded = { ...deck, themes: deck.themes.map((theme, i) => (i === at ? theme + '!' : theme)) };
+    const slot = openSlot(reworded);
+    assert.equal(slot.saved.game.theme, game.theme + '!');
+    assert.deepEqual(slot.saved.game.snapshot().players, game.snapshot().players);
+    assert.equal(slot.history.themeIndex, game.snapshot().themeIndex);
+  }
+});
+
+test('saves written with theme text still open', () => {
+  const entries = storage();
+  const deck = decks[0];
+  const game = createGame({ players: 2, deck, rng: seededRng(6) });
+  game.startRound();
+  game.play(0, game.players[0].hand[0].id);
+  const snapshot = game.snapshot();
+  const order = snapshot.themes.map(theme => deck.themes.indexOf(theme));
+  entries.set('offhand.deck.v2.' + deck.id, JSON.stringify(
+    { order, themeIndex: snapshot.themeIndex, mode: 'duel', players: 2, deckId: deck.id, game: snapshot }));
+  const slot = openSlot(deck);
+  assert.deepEqual(slot.saved.game.snapshot(), snapshot);
+  assert.equal(slot.write('duel', 2, snapshot), 'ok');
+  assert.ok(JSON.parse(entries.get('offhand.deck.v2.' + deck.id)).game.themes.every(Number.isInteger));
+});
