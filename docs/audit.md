@@ -1,5 +1,51 @@
 # Audit
 
+## Online duel review, 2026-12-17
+
+### Access, data and lifecycle
+
+- Tested the local Wrangler endpoint. An ordinary GET to `/online` returned 426. A WebSocket
+  upgrade with a foreign Origin returned 403. Origin checks protect browser callers only.
+  A non-browser client can set its own Origin. The public lobby has no authentication or
+  per-IP rate limit. Two people can still occupy it deliberately.
+- Reviewed socket parsing, move ownership and output. The server limits messages to 4096
+  UTF-16 code units, accepts text answers up to 64 and sends a separate view to each player.
+  The UI inserts words as text. A seat token in localStorage grants access to that seat.
+  The server retains random tokens, hands, scores and current-theme words for resumption.
+- When both players disconnect, the table is archived for 24 hours under both tokens.
+  The next pair gets a fresh table. A single connected player can still wait for their partner.
+  The original pair can return in either order. Quitting deletes the active table.
+- The join digest covers the protocol revision and the public decks. Old clients without
+  a version receive the legacy game-ended code to stop automatic retries. Reopen the app
+  to get the new client. New clients receive an update prompt on a digest mismatch.
+- Both Argentina clients send a layout and prompt digest after local decryption.
+  The server checks a pinned digest. This is a consistency check, not proof of a password.
+  The layout is held with the game. Commit `a540f97` remains a public source for the old
+  distribution. Prompt text and the password are excluded from the protocol.
+- The runtime handles heartbeat replies. A durable alarm settles challenges, detects missed
+  heartbeats and cleans up saves. The socket attachments retain pause and unlock state.
+  Production duration and alarm latency remain unmeasured. See Cloudflare's
+  [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) and
+  [hibernation guidance](https://developers.cloudflare.com/durable-objects/best-practices/websockets/).
+
+### Build and browser checks
+
+- Local `npm run build:ci` passed 39 tests. Room tests use simulated sockets, storage and
+  time for admission, replacement, pause, reconstruction, challenge deadlines, quit,
+  release, expiry, reverse-order recovery and invalid private layouts.
+- Initial HTML, CSS and 21 JavaScript files in `dist/` total 145,884 bytes,
+  or 49,151 bytes gzipped separately at level 9 with Node zlib. This excludes icons,
+  manifest, service worker and the encrypted deck. These are asset sizes, not network timings.
+- Reviewed 393 × 852 Chrome screenshots of the English lobby and table. Navigation and
+  sound sit above the settings. The topic, challenge area and five cards fit without
+  scrolling. The Russian score label now uses the informal singular.
+- Exercised text entry and rejection, pause, return, spoken play, both private unlocks
+  and denial of a third profile in local Chrome with 393 × 852 and 820 × 1180 viewports.
+  A stale visible theme initially masked an incomplete socket close. After fixing the
+  close handshake the test observed a new join and both clients received game end.
+- No physical two-phone test was performed. Still to verify on iOS are keyboard and safe
+  area behaviour, audible volume, background recovery and the installed app update path.
+
 ## Per-deck saves and background updates, 2026-12-16
 
 The current build uses localStorage key `offhand.deck.v2.<deck id>` for each game and its
@@ -24,7 +70,7 @@ without private files.
 - **Corrections to the sections below.** `locked.js` builds the password dialog with
   `innerHTML` from a constant string; no stored or user text reaches it. Two `aria-live`
   regions exist: the theme (changes with the theme) and the player count on the setup screen.
-- **First load**, measured on `dist/`: 20 files (HTML, CSS, 18 modules), 113 593 bytes raw,
+- **First load** before online play, measured on `dist/`: 20 files (HTML, CSS, 18 modules), 113 593 bytes raw,
   37 374 bytes with gzip level 9. Not in that number: the encrypted deck (8 488 bytes,
   precached by the worker and fetched when the deck is opened) and the icons (four PNGs,
   10 898 bytes, and a 721-byte SVG).
@@ -68,11 +114,11 @@ Mac) over CDP with a device-metrics override, pages served from `app/` on `local
   Analytics, which is why the CSP allows `static.cloudflareinsights.com`.
 - **Headers** (`app/_headers`): CSP with `default-src 'none'`, HSTS, `nosniff`, `Referrer-Policy: no-referrer`,
   `Permissions-Policy`, COOP and CORP `same-origin`, `X-Frame-Options: DENY`. Live values: see "Live" below.
-- **Secrets**: none in the repository; the game has no backend.
+- **Secrets**: none in the repository; the online duel uses a Cloudflare Durable Object. See the README for online storage and access.
 
 ### Speed
 
-- **First load**, measured on `dist/`: 19 files (HTML, CSS, 17 modules), 99 906 bytes raw, 32 456 bytes with
+- **First load** before online play, measured on `dist/`: 19 files (HTML, CSS, 17 modules), 99 906 bytes raw, 32 456 bytes with
   `gzip -9`. Icons load separately (four PNGs, 10 898 bytes in total). With one language it was 15 files,
   79 348 / 25 606 bytes; the three decks and three text files are loaded together so that a language switch
   works offline.
