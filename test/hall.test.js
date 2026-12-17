@@ -22,7 +22,7 @@ function setup() {
     getWebSocketAutoResponseTimestamp: ws => ws.ping,
   };
   let room = new Room(ctx);
-  async function join(token = crypto.randomUUID(), revision = version) {
+  function connect(token = crypto.randomUUID()) {
     const ws = {
       token, readyState: 1,
       serializeAttachment(value) { this.info = structuredClone(value); },
@@ -34,10 +34,14 @@ function setup() {
     };
     sockets.push(ws);
     room.accept(ws);
+    return ws;
+  }
+  async function join(token = crypto.randomUUID(), revision = version) {
+    const ws = connect(token);
     await ws.act('join', { token, version: revision, deck: 'ru' });
     return ws;
   }
-  return { ctx, join, wake() { room = new Room(ctx); }, alarm() { room.alarm(); } };
+  return { ctx, connect, join, wake() { room = new Room(ctx); }, alarm() { room.alarm(); } };
 }
 
 const settings = { deck: 'ru', mode: 'voice' };
@@ -129,4 +133,31 @@ test('Argentina requires verified metadata on each socket', async () => {
   assert.equal(a.state.game, undefined);
   await b.act('unlock', { layout: {} });
   assert.equal(b.code, 4004);
+});
+
+test('a challenge alarm lets a fresh socket join but pings cannot extend admission', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const { join, connect, ctx, wake, alarm } = setup();
+  const a = await join(), b = await join();
+  await a.act('start', settings);
+  await a.act('play', { card: a.state.game.hand[0].id, revision: 0 });
+  t.mock.timers.tick(3000);
+  const replacement = connect(b.token);
+  const idle = connect();
+  const admissionDeadline = Date.now() + 60000;
+  wake();
+  t.mock.timers.tick(1000);
+  alarm();
+  assert.equal(a.state.game.pending, -1);
+  assert.equal(replacement.readyState, 1);
+  await replacement.act('join', { token: b.token, version, deck: 'ru' });
+  assert.equal(replacement.state.seat, 1);
+  t.mock.timers.tick(58000);
+  idle.ping = a.ping = replacement.ping = new Date();
+  alarm();
+  assert.equal(ctx.next, admissionDeadline);
+  t.mock.timers.tick(1000);
+  alarm();
+  assert.equal(idle.code, 4000);
+  assert.equal(replacement.readyState, 1);
 });

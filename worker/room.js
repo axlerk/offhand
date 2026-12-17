@@ -190,10 +190,21 @@ export class Room {
     }
   }
 
+  socketDeadline(ws) {
+    const info = ws.deserializeAttachment();
+    if (!info) return Infinity; // Already replaced or closed.
+    // Only a completed join enables heartbeat renewal.
+    const ping = info.token && this.ctx.getWebSocketAutoResponseTimestamp(ws);
+    return Math.max(info.joined, ping ? ping.getTime() : 0) + CHECK;
+  }
+
   // A single durable alarm covers the challenge window, dead connections and
   // expired saves. Heartbeats are answered by the runtime without waking JS.
   schedule() {
-    let next = this.ctx.getWebSockets().length ? Date.now() + CHECK : Infinity;
+    let next = Infinity;
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState === 1) next = Math.min(next, this.socketDeadline(ws));
+    }
     if (this.match?.deadline) next = Math.min(next, this.match.deadline);
     for (const [key] of this.kv.list({ prefix: 'expires:', limit: 1 })) {
       next = Math.min(next, Number(key.split(':')[1]));
@@ -210,9 +221,7 @@ export class Room {
     }
     if (this.match?.expire(now)) this.update('settle');
     for (const ws of this.ctx.getWebSockets()) {
-      const info = ws.deserializeAttachment();
-      const last = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() || info?.joined || 0;
-      if (!info?.token || now - last > CHECK) {
+      if (ws.readyState === 1 && now >= this.socketDeadline(ws)) {
         this.disconnect(ws);
         ws.close(4000, 'Timeout');
       }
