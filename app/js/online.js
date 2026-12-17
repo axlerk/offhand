@@ -2,10 +2,20 @@ import { menuPanel, rulesScreen } from './screens.js';
 import { layout } from './protocol.js';
 import { h, button } from './dom.js';
 import { fillCard } from './cards.js';
-import { fill } from './i18n/index.js';
 import { decks } from './decks/index.js';
 import { lockedId, requestDeck } from './locked.js';
 import { connectHall } from './hall.js';
+
+function stats(tag, cls, entries) {
+  const row = h(tag, cls);
+  entries.forEach(([label, value], i) => {
+    if (i) row.append(' · ');
+    const item = h('span', 'stat');
+    item.append(h('span', '', label + ':'), '\u00a0', h('b', '', value));
+    row.append(item);
+  });
+  return row;
+}
 
 function action(label, fn, cls = '') {
   const b = button('btn ' + cls, label);
@@ -232,16 +242,18 @@ export function openOnline(lang, deckId, onLeave) {
     if (!ready) return;
 
     const other = 1 - seat;
-    board.append(h('div', 'online-score', [
-      fill(lang.cover.round, { n: g.round }), t.you + ' ' + g.scores[seat], t.other + ' ' + g.scores[other],
-    ].join(' · ')));
+    board.append(stats('div', 'online-score', [
+      [t.round, g.round], [t.you, g.scores[seat]], [t.other, g.scores[other]],
+    ]));
     if (g.phase !== 'play') {
       const end = g.phase === 'gameEnd';
       const result = end ? (g.winners.length > 1 ? lang.end.draw :
         g.winners.includes(seat) ? lang.end.win : lang.end.loss) :
         g.lastRound.winner === seat ? lang.round.won : lang.round.left;
       board.append(h('h2', 'title', result),
-        h('p', 'lead', t.you + ' +' + g.lastRound.points[seat] + ' · ' + t.other + ' +' + g.lastRound.points[other]),
+        stats('p', 'lead', [
+          [t.you, '+' + g.lastRound.points[seat]], [t.other, '+' + g.lastRound.points[other]],
+        ]),
         action(end ? lang.end.again : lang.round.next, () => move('next')));
       if (end) board.append(action(lang.end.home, () => hall.send({ type: 'quit' }), 'quiet'));
       return;
@@ -249,7 +261,7 @@ export function openOnline(lang, deckId, onLeave) {
     const deck = unlocked?.id === state.deck ? unlocked : decks.find(d => d.id === state.deck);
     const theme = h('h2', 'title', deck.themes[g.theme]);
     theme.lang = state.deck;
-    board.append(h('div', 'online-count', t.cards + ' ' + g.opponentCount), theme);
+    board.append(stats('div', 'online-count', [[t.cards, g.opponentCount]]), theme);
     const answers = h('div', 'online-answers');
     for (const play of g.played) {
       const row = h('div');
@@ -260,9 +272,13 @@ export function openOnline(lang, deckId, onLeave) {
     board.append(answers);
     if (g.pending === other) {
       const reject = action(lang.game.reject, () => move('reject'));
+      const seconds = h('b');
+      const caption = h('span');
+      caption.append(lang.game.reject + ' · ', seconds);
+      reject.replaceChildren(caption);
       const tick = () => {
         const left = Math.max(0, Math.ceil((state.until - performance.now()) / 1000));
-        reject.textContent = lang.game.reject + ' · ' + left;
+        seconds.textContent = left;
         reject.disabled = !left;
       };
       tick();

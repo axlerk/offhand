@@ -46,6 +46,7 @@ export default {
     paused: 'Opponent disconnected. Game paused',
     unlock: 'Unlock Argentina',
     locked: 'Waiting for your opponent to unlock the deck',
+    round: 'Round',
     you: 'You',
     other: 'Opponent',
     cards: 'Letters left for opponent',

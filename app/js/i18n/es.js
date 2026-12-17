@@ -46,6 +46,7 @@ export default {
     paused: 'Tu rival se desconectó. Partida en pausa',
     unlock: 'Desbloquear Argentina',
     locked: 'Esperando a que tu rival desbloquee la baraja',
+    round: 'Ronda',
     you: 'Tú',
     other: 'Rival',
     cards: 'Letras del rival',

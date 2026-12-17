@@ -341,6 +341,13 @@ button.tile:disabled { opacity: .5; cursor: default; }
 .online-board > .rules { position: static; padding: 10px; width: 100%; }
 .online-option { max-width: 320px; }
 .online-option select { color-scheme: dark; min-width: 52%; }
+.online .stat { white-space: nowrap; }
+.online .stat > span { opacity: .82; }
+.online .stat b, .online .btn b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.online .stat b { font-size: 1.1em; }
+@media (orientation: portrait) {
+  .online-score + .online-count { margin-top: -5px; }
+}
 .online-answers { display: flex; width: 100%; justify-content: center; gap: 10px; min-height: 54px; }
 .online-answers div { flex: 1; min-width: 0; }
 .online-answers strong { display: block; font-size: 20px; }
@@ -484,4 +491,8 @@ button.tile:disabled { opacity: .5; cursor: default; }
   .online-board .menu-actions .btn { min-height: 46px; }
   .online-board .menu-actions .quit { margin-top: 6px; }
   .online-board:has(.online-option) .title { font-size: 24px; }
+}
+
+@media (orientation: landscape) and (max-width: 640px) {
+  .online-score, .online-count { font-size: 14px; }
 }
