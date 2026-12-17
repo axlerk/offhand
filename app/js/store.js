@@ -1,15 +1,28 @@
 // A single localStorage write keeps the game and its theme cursor together.
-import { createGame } from './core.js';
+import { createGame, seededRng } from './core.js';
 
 const LEGACY = 'offhand.v1';
 const keyFor = id => 'offhand.deck.v2.' + id;
 
 function decodeHistory(deck, order, themeIndex) {
-  const n = deck.themes.length;
+  if (!Array.isArray(order) || order.length > deck.themes.length) return null;
+  const n = order.length;
+  // The first 240-theme release reordered the older, shorter decks.
+  if (n < 240 && deck.themes.length >= 240) return null;
   if (!Number.isInteger(themeIndex) || themeIndex < 0 || themeIndex >= n) return null;
-  if (!Array.isArray(order) || order.length !== n || new Set(order).size !== n ||
+  if (new Set(order).size !== n ||
       !order.every(i => Number.isInteger(i) && i >= 0 && i < n)) return null;
-  return { themes: order.map(i => deck.themes[i]), themeIndex };
+  const themes = order.map(i => deck.themes[i]);
+  if (n < deck.themes.length) {
+    // New indices are appended to the deck. Mix them only into the unseen
+    // suffix, consistently across reads, without consuming the game's RNG.
+    const rng = seededRng(order.reduce((seed, i) => Math.imul(seed, 31) + i, 1));
+    for (let i = n; i < deck.themes.length; i++) {
+      const at = themeIndex + 1 + Math.floor(rng() * (i - themeIndex));
+      themes.splice(at, 0, deck.themes[i]);
+    }
+  }
+  return { themes, themeIndex };
 }
 
 function restore(deck, data, rng, indices) {

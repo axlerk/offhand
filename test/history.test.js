@@ -71,7 +71,7 @@ test('cycle boundaries within a game defer recent themes too', () => {
   }
 });
 
-test('invalid history and changed deck sizes are ignored', () => {
+test('invalid history and saves from larger decks are ignored', () => {
   const entries = storage();
   const deck = decks[0];
   const game = createGame({ players: 2, deck });
@@ -80,6 +80,8 @@ test('invalid history and changed deck sizes are ignored', () => {
   assert.equal(openSlot({ ...deck, themes: deck.themes.slice(1) }).history, null);
   const [[key, raw]] = entries;
   const { order } = JSON.parse(raw);
+  entries.set(key, JSON.stringify({ order: order.filter(i => i < 156), themeIndex: 3 }));
+  assert.equal(openSlot(deck).history, null);
   for (const value of ['{', JSON.stringify({ order, themeIndex: -1 }),
     JSON.stringify({ order: order.fill(0), themeIndex: 0 })]) {
     entries.set(key, value);
@@ -184,4 +186,49 @@ test('saves written with theme text still open', () => {
   assert.deepEqual(slot.saved.game.snapshot(), snapshot);
   assert.equal(slot.write('duel', 2, snapshot), 'ok');
   assert.ok(JSON.parse(entries.get('offhand.deck.v2.' + deck.id)).game.themes.every(Number.isInteger));
+});
+
+test('appending themes preserves the current hand, pending answer and seen prefix', () => {
+  storage();
+  for (const deck of all) {
+    const game = createGame({ players: 3, deck, rng: seededRng(9) });
+    game.startRound();
+    game.skipTheme();
+    game.skipTheme();
+    game.play(1, game.players[1].hand[0].id);
+    const before = game.snapshot();
+    openSlot(deck).write('party', 3, before);
+
+    const expanded = { ...deck, themes: [...deck.themes, 'New A', 'New B', 'New C'] };
+    const slot = openSlot(expanded);
+    const after = slot.saved.game.snapshot();
+    assert.deepEqual(after.themes.slice(0, 3), before.themes.slice(0, 3));
+    assert.deepEqual(after.themes.filter(t => deck.themes.includes(t)), before.themes);
+    assert.deepEqual(new Set(after.themes), new Set(expanded.themes));
+    assert.deepEqual({ ...after, themes: before.themes }, before);
+    assert.deepEqual(slot.history.themes, after.themes);
+    assert.deepEqual(openSlot(expanded).history, slot.history);
+    assert.equal(slot.write('party', 3, after), 'ok');
+    assert.deepEqual(openSlot(expanded).saved.game.snapshot(), after);
+  }
+});
+
+test('history alone deals appended themes before starting another cycle', () => {
+  storage();
+  const deck = decks[0];
+  const game = createGame({ players: 2, deck });
+  game.startRound();
+  for (let i = 1; i < deck.themes.length; i++) game.skipTheme();
+  openSlot(deck).write('duel', 2, game.snapshot(), true);
+
+  const expanded = { ...deck, themes: [...deck.themes, 'New A', 'New B'] };
+  const slot = openSlot(expanded);
+  assert.equal(slot.saved, null);
+  const next = createGame({ players: 2, deck: expanded, history: slot.history });
+  next.startRound();
+  const first = next.theme;
+  next.skipTheme();
+  assert.deepEqual([first, next.theme].sort(), ['New A', 'New B']);
+  next.skipTheme();
+  assert.equal(next.snapshot().themeIndex, 0);
 });

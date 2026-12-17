@@ -23,8 +23,9 @@ Even skipped themes count as seen. After a full pass, the last 20% of themes mov
 of the next shuffle.
 
 Saved games and theme history store a theme as its index in the deck, never its text. Rewording a theme
-keeps every save. Adding or removing a theme changes the deck size, which drops that deck's saved game and
-history. Do not reorder themes: a save would then point at other themes.
+keeps its position. **Append new themes at the end of the array.** They join the unseen part of the
+current cycle without changing the active theme or the order of existing cards. Inserting in the middle
+or sorting changes the meaning of saved indices. Removing themes invalidates longer saves.
 
 A service worker caches the app for offline play. `scripts/build.js` copies `app/` to `dist/` and stamps the
 worker with a content hash, so a changed file means a new cache.
