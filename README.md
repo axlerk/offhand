@@ -77,6 +77,16 @@ npm run build
 To look at it locally, serve `app/` with any static server on `localhost`. There `?state=<name>` opens a review
 state (`app/js/debug.js` lists them) and `?seed=<n>` fixes the shuffle; neither works on another host.
 
+To run the browser layout checks, open `http://localhost:8000/layout.html` at the default font size.
+Serve a temporary copy so the repository and private decks stay outside the web root.
+
+```sh
+review=$(mktemp -d)
+cp -R app "$review/app"
+cp test/layout.html "$review/"
+python3 -m http.server 8000 --bind 127.0.0.1 --directory "$review"
+```
+
 ## Adding a language
 
 A language is two files with the same `id`, and choosing it on the cover selects both.

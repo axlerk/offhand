@@ -1,5 +1,20 @@
 # Audit
 
+## Responsive sizing, 2026-12-17
+
+- Local play, dialogs and online play share a fluid root font size capped at
+  145%. Only the hand count comes from game state for card sizing. A resize
+  observer fits long prompts when the prompt or its available space changes.
+- Compared 13 states before and after in Chrome at nine viewport sizes from
+  320 × 568 to 1180 × 820. Narrow action buttons now fit at 320px. On wider
+  covers the logo extends beyond the button column and remains on screen.
+- Rotated active duels and seven-player games, including penalty hands.
+  Checked a long Russian prompt at 568 × 320. The browser checks in
+  `test/layout.html` replace the deleted tests for JavaScript stage scaling.
+- Used two local clients with Russian, English and Spanish UI to check the
+  lobby, match, draft and menu, including a simulated short keyboard viewport.
+  Physical iPad text sharpness and WebKit keyboard behavior remain unverified.
+
 ## Landscape layouts, 2026-12-17
 
 - The manifest allows either orientation. The stage now follows the viewport axes.

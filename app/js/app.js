@@ -5,7 +5,6 @@ import { createGame, seededRng } from './core.js';
 import { decks } from './decks/index.js';
 import { languages, pickLanguage } from './i18n/index.js';
 import { isLocalHost } from './dom.js';
-import { layoutStage } from './stage.js';
 import { createTable } from './table.js';
 import { coverScreen, setupScreen, rulesScreen, menuScreen, resultScreen } from './screens.js';
 import { openSlot, readLanguage, writeLanguage } from './store.js';
@@ -209,7 +208,6 @@ function show(name) {
   overlayRoot.hidden = !built;
   tableRoot.hidden = !S.game || name === 'cover' || name === 'setup';
   tableRoot.inert = !!name;
-  if (!tableRoot.hidden && S.table) S.table.fit();
   if (S.game) wake(); else unwake();
 }
 
@@ -387,18 +385,18 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && (S.game || S.screen === 'online')) wake();
 });
 
-// ---------- Layout ----------
-function relayout() {
-  layoutStage(stage);
-  if (S.table && !tableRoot.hidden) S.table.fit();
+// Standalone WebKit can exclude part of the screen from the viewport.
+if (matchMedia('(display-mode: standalone)').matches) {
+  const syncScreenGap = () => {
+    const gap = Math.max(0, screen.height - innerHeight);
+    document.documentElement.style.setProperty('--screen-gap', gap + 'px');
+  };
+  syncScreenGap();
+  window.addEventListener('resize', syncScreenGap);
 }
-
-window.addEventListener('resize', relayout);
-window.addEventListener('orientationchange', relayout);
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- Start ----------
-layoutStage(stage);
 S.setupDeck = defaultDeck();
 
 if (stateParam) {

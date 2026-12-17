@@ -73,7 +73,6 @@ export function openOnline(lang, deckId, onLeave) {
   const viewport = window.visualViewport;
   function fit() {
     root.style.height = viewport.height + 'px';
-    root.classList.toggle('compact', viewport.height < 270);
     root.style.top = viewport.offsetTop + 'px';
   }
   if (viewport) {

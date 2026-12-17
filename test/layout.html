@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Offhand layout checks</title>
+<pre>Checking layouts…</pre>
+<iframe title="Game" style="border:0"></iframe>
+<script type="module">
+  // Serve this file and app/ on the same localhost origin. Exercise the real
+  // stylesheet and rotate a live game without recreating the table.
+  const frame = document.querySelector('iframe');
+  const output = document.querySelector('pre');
+  const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const failures = [];
+  for (const state of ['duel-mid', 'duel-bighand', 'party7-mid', 'party7-bighand']) {
+    await new Promise(resolve => {
+      frame.onload = resolve;
+      frame.src = '../app/?seed=24&state=' + state;
+    });
+    const doc = frame.contentDocument;
+    const table = doc.querySelector('.table');
+    if (!table) throw Error('Run on localhost with debug states enabled');
+    const stage = doc.querySelector('#stage');
+    stage.style.setProperty('--e-b', '20px');
+    const size = () => parseFloat(getComputedStyle(doc.documentElement).fontSize);
+    for (const [w, h] of [[320, 568], [393, 852], [820, 1180], [1024, 1366]]) {
+      let portrait;
+      for (const [width, height] of [[w, h], [h, w]]) {
+        frame.width = width;
+        frame.height = height;
+        await paint();
+        const check = (ok, label) => {
+          if (!ok) failures.push(state + ' ' + width + '×' + height + ' ' + label);
+        };
+        if (width === w) portrait = size();
+        check(size() === portrait, 'rotation changed type size');
+        check(w < 400 ? size() === 16 : size() > 16 && size() <= 23.2, 'type size');
+        check(getComputedStyle(stage).transform === 'none', 'stage transform');
+        check(getComputedStyle(table).paddingBottom === '20px', 'safe area');
+        check(table.isConnected && table.clientWidth === width && table.clientHeight === height, 'table');
+        for (const el of table.querySelectorAll('.theme,.ptheme,.hand,.row,.bar')) {
+          check(el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1, el.className);
+        }
+      }
+    }
+  }
+  output.textContent = failures.length ? failures.join('\n') : 'All layouts passed';
+</script>
