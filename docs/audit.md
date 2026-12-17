@@ -4,11 +4,33 @@
 
 The current build uses localStorage key `offhand.deck.v2.<deck id>` for each game and its
 theme history. The legacy `offhand.v1` entry stays in place until the corresponding deck
-is saved successfully. The Argentina deck requires a password to resume. Only indices are
-stored for its themes. The service worker caches the encrypted file for offline play.
+is saved successfully. The Argentina deck requires a password to resume. Every deck stores
+its themes as indices. The service worker caches the encrypted file for offline play.
 
 Run `npm run build:ci` to check the game logic, save migration, stale writes and theme cycles.
-The local run passed all 25 tests. The TSV comparison skips in a checkout without private files.
+The local run passed all 27 tests (Node 26.14.0). The TSV comparison skips in a checkout
+without private files.
+
+### Code review, 2026-12-16
+
+- **Reworded themes.** The open decks stored theme text, so a reworded theme made the saved
+  game unreadable: on the Russian deck, with one theme changed, `openSlot` returned
+  `saved = null` while the history survived, and a new game then replaced the save without
+  asking. Every deck now stores indices; saves written with text still open. Two tests cover it.
+- **Wake lock.** Restoring a game on its result screen calls `show()` twice in a row, and each
+  call requested a wake lock before the first answered; the first sentinel was never released.
+  Found by reading `app.js`, not reproduced on a device. `wake()` now makes one request at a time
+  and releases a lock that arrives after the table is left.
+- **Corrections to the sections below.** `locked.js` builds the password dialog with
+  `innerHTML` from a constant string; no stored or user text reaches it. Two `aria-live`
+  regions exist: the theme (changes with the theme) and the player count on the setup screen.
+- **First load**, measured on `dist/`: 20 files (HTML, CSS, 18 modules), 113 593 bytes raw,
+  37 374 bytes with gzip level 9. Not in that number: the encrypted deck (8 488 bytes,
+  precached by the worker and fetched when the deck is opened) and the icons (four PNGs,
+  10 898 bytes, and a 721-byte SVG).
+- **Not checked**: the password dialog under touch. Cover buttons act on `pointerdown` and the
+  dialog listens for `click`, so the same tap may reach the dialog; it also sits outside the
+  rotated stage in landscape.
 
 ### Browser checks
 
