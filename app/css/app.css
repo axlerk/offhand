@@ -214,6 +214,12 @@ button.tile:disabled { opacity: .5; cursor: default; }
   position: absolute; left: 0; right: 0; top: max(14px, var(--pt)); padding: 0 16px;
   display: flex; gap: 8px; justify-content: center;
 }
+.langs .has-save { position: relative; }
+.langs .has-save::after {
+  content: ""; position: absolute; top: 7px; right: 10px;
+  width: 6px; height: 6px; border-radius: 50%; background: var(--yellow);
+}
+.langs .has-save.on::after { background: var(--ink); }
 .btn.small { min-height: 44px; padding: 0 16px; font-size: 14px; }
 .cover .btn.choice { display: flex; flex-direction: column; gap: 5px; align-items: center; justify-content: center; width: 100%; min-height: 64px; padding: 10px 20px; border-radius: 32px; white-space: normal; }
 .choice .ttl { font-size: 19px; font-weight: 700; line-height: 1.1; }

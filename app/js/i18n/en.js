@@ -10,6 +10,7 @@ export default {
   },
 
   cover: {
+    saved: 'saved game available',
     round: 'Round {n}',
     replace: 'Start a new game? This will replace the saved game for this deck.',
     invalid: 'Could not open this saved game.',

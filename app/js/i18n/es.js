@@ -10,6 +10,7 @@ export default {
   },
 
   cover: {
+    saved: 'hay una partida guardada',
     round: 'Ronda {n}',
     replace: '¿Empezar otra partida? Se perderá la partida guardada de esta baraja.',
     invalid: 'No se pudo abrir la partida guardada.',

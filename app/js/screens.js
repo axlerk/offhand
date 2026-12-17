@@ -60,6 +60,10 @@ export function coverScreen(o) {
     o.languages.forEach((l) => {
       const b = button('btn quiet small', l.name);
       b.lang = l.id;
+      if (o.hasSave(l.id)) {
+        b.classList.add('has-save');
+        b.setAttribute('aria-label', l.name + ', ' + l.cover.saved);
+      }
       const on = l.id === t.id;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');

@@ -144,7 +144,9 @@ function defaultDeck() {
 function buildOverlay(name) {
   switch (name) {
     case 'cover': {
-      const { saved } = openSlot(S.setupDeck);
+      const saves = new Map(decks.map(deck => [deck.id, openSlot(deck).saved]));
+      const argentina = openSlot({ id: lockedId }).saved;
+      const saved = S.setupDeck.id === lockedId ? argentina : saves.get(S.setupDeck.id);
       return coverScreen({
         lang,
         languages,
@@ -152,7 +154,8 @@ function buildOverlay(name) {
         deck: defaultDeck(),
         saved,
         standalone: standalone(),
-        hasArgentina: lang.id === 'es' && !!openSlot({ id: lockedId }).saved,
+        hasSave: id => !!saves.get(id) || (id === 'es' && !!argentina),
+        hasArgentina: !!argentina,
         argentina: S.setupDeck.id === lockedId,
         onArgentina: (enabled) => {
           S.setupDeck = enabled ? { id: lockedId } : defaultDeck();
