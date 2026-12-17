@@ -1,3 +1,6 @@
+import { digest, layout } from '../app/js/protocol.js';
+import { layoutHash } from '../worker/layout-hash.js';
+import { Match } from '../worker/match.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -18,6 +21,11 @@ test('local import matches all TSV cards', { skip: !existsSync('private/cards.ts
   assert.deepEqual(validateDeck(deck), []);
   const rows = readFileSync('private/cards.tsv', 'utf8').trim().split(/\r?\n/).slice(1).map(line => line.split('\t'));
   assert.equal(rows.length, 240);
+  const data = await layout(deck);
+  assert.equal(await digest(data), layoutHash);
+  const online = new Match(lockedId, 'voice', undefined, data);
+  assert.equal(online.deck.themes.length, deck.themes.length);
+  assert.deepEqual(buildCards(online.deck.letters), buildCards(deck.letters));
   assert.deepEqual(deck.themes, rows.map(row => row[2]));
   assert.deepEqual(buildCards(deck.letters).map(c => c.letter + c.weight).sort(),
     rows.map(row => row[3] + row[4]).sort());

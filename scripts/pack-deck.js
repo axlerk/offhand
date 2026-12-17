@@ -1,3 +1,4 @@
+import { digest, layout } from '../app/js/protocol.js';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { validateDeck } from '../app/js/core.js';
@@ -14,3 +15,5 @@ const key = await deckKey(password, salt);
 const encrypted = await crypto.subtle.encrypt(
   { name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(deck)));
 writeFileSync('app/js/decks/es-ar.bin', Buffer.concat([salt, iv, Buffer.from(encrypted)]));
+writeFileSync('worker/layout-hash.js',
+  'export const layoutHash = ' + JSON.stringify(await digest(await layout(deck))) + ';\n');
