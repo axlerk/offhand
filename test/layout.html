@@ -10,12 +10,32 @@
   const output = document.querySelector('pre');
   const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const failures = [];
-  for (const state of ['duel-mid', 'duel-bighand', 'party7-mid', 'party7-bighand']) {
+  async function load(state = '') {
     await new Promise(resolve => {
       frame.onload = resolve;
       frame.src = '../app/?seed=24&state=' + state;
     });
-    const doc = frame.contentDocument;
+    return frame.contentDocument;
+  }
+
+  // Both columns of the landscape cover must stay inside the safe area.
+  frame.width = 852;
+  frame.height = 393;
+  const cover = (await load()).querySelector('.cover');
+  if (!cover) {
+    failures.push('cover 852×393 missing');
+  } else {
+    cover.style.setProperty('--e-l', '59px');
+    cover.style.setProperty('--e-r', '59px');
+    await paint();
+    for (const selector of ['.brand', '.stack']) {
+      const rect = cover.querySelector(selector).getBoundingClientRect();
+      if (rect.left < 59 || rect.right > 852 - 59) failures.push('cover 852×393 safe area ' + selector);
+    }
+  }
+
+  for (const state of ['duel-mid', 'duel-bighand', 'party7-mid', 'party7-bighand']) {
+    const doc = await load(state);
     const table = doc.querySelector('.table');
     if (!table) throw Error('Run on localhost with debug states enabled');
     const stage = doc.querySelector('#stage');
