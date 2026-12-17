@@ -13,7 +13,7 @@ function panel() {
 }
 
 // ---------- Cover ----------
-// o: { lang, languages, onLanguage, deck, saved, standalone, onResume, onDuel, onParty, onRules }
+// o: { lang, languages, onLanguage, deck, saved, standalone, onResume, onDuel, onParty, onOnline, onRules }
 export function coverScreen(o) {
   const t = o.lang;
   const root = overlay('cover');
@@ -26,7 +26,9 @@ export function coverScreen(o) {
   const choice = (title, hint, fn) => {
     const b = button('btn choice');
     b.append(h('span', 'ttl', title), h('span', 'hint', hint));
-    bind(b, fn);
+    // Touch audio activation requires a click on some mobile browsers.
+    if (fn === o.onOnline) b.onclick = fn;
+    else bind(b, fn);
     return b;
   };
   if (o.saved) {
@@ -39,7 +41,8 @@ export function coverScreen(o) {
   }
   stack.append(
     choice(t.cover.duel, t.cover.duelHint, o.onDuel),
-    choice(t.cover.party, t.cover.partyHint, o.onParty));
+    choice(t.cover.party, t.cover.partyHint, o.onParty),
+    choice(t.online.title, t.online.hint, o.onOnline));
   const rules = button('btn quiet', t.cover.rules);
   bind(rules, o.onRules);
   if (t.id === 'es') {

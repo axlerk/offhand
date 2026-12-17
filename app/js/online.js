@@ -1,0 +1,265 @@
+import { layout } from './protocol.js';
+import { h, button } from './dom.js';
+import { fillCard } from './cards.js';
+import { fill } from './i18n/index.js';
+import { decks } from './decks/index.js';
+import { lockedId, requestDeck } from './locked.js';
+import { connectHall } from './hall.js';
+
+function action(label, fn, cls = '') {
+  const b = button('btn ' + cls, label);
+  b.onclick = fn;
+  return b;
+}
+
+// Resume inside the entry gesture so the first incoming move can sound on iOS.
+function chime() {
+  let audio;
+  function resume() {
+    try {
+      audio ||= new AudioContext();
+      audio.resume().catch(() => {});
+    } catch { /* audio is optional */ }
+  }
+  resume();
+  return {
+    resume,
+    close() { audio?.close().catch(() => {}); },
+    play(low = false) {
+      if (audio?.state !== 'running') return;
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      const t = audio.currentTime;
+      tone.frequency.value = low ? 392 : 587;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.035, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(t);
+      tone.stop(t + 0.2);
+    },
+  };
+}
+
+export function openOnline(lang, deckId, onLeave) {
+  const t = lang.online;
+  const sound = chime();
+  const root = h('main', 'online');
+  const board = h('section', 'online-board');
+  const form = h('form', 'online-form');
+  const input = h('input');
+  input.setAttribute('aria-label', t.word);
+  input.maxLength = 64;
+  input.autocomplete = 'off';
+  input.enterKeyHint = 'send';
+  const submit = button('btn', t.send);
+  submit.type = 'submit';
+  form.append(input, submit, action('×', clearDraft, 'quiet'));
+  form.lastChild.setAttribute('aria-label', lang.setup.back);
+  form.hidden = true;
+  root.append(board, form);
+  document.body.append(root);
+  const viewport = window.visualViewport;
+  function fit() {
+    root.style.height = viewport.height + 'px';
+    root.style.top = viewport.offsetTop + 'px';
+  }
+  if (viewport) {
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+  }
+
+  let state, unlocked, draft, timer, menu = false;
+  const enabled = { voice: true, text: false };
+  for (const mode of Object.keys(enabled)) {
+    try {
+      const saved = localStorage.getItem('offhand.sound.' + mode);
+      if (saved !== null) enabled[mode] = saved === 'true';
+    } catch { /* keep defaults */ }
+  }
+
+  function leave() {
+    hall.close();
+    sound.close();
+    clearInterval(timer);
+    viewport?.removeEventListener('resize', fit);
+    viewport?.removeEventListener('scroll', fit);
+    root.remove();
+    onLeave();
+  }
+
+  function clearDraft() {
+    draft = null;
+    form.hidden = true;
+    input.value = '';
+  }
+
+  function status(reason) {
+    clearInterval(timer);
+    form.hidden = true;
+    board.replaceChildren(h('p', 'lead', t[reason]));
+    if (reason === 'update') navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {});
+    if (reason === 'full') board.append(action(t.retry, () => hall.connect()));
+    board.append(action(lang.setup.back, leave, 'quiet'));
+  }
+
+  async function unlock() {
+    hall.send({ type: 'unlock', layout: await layout(unlocked) });
+  }
+
+  function receive(next) {
+    if (enabled[next.mode] && ((next.event === 'join' && next.connected && state && !state.connected) ||
+        (next.actor !== next.seat && ['play', 'reject'].includes(next.event)))) {
+      sound.play(next.event === 'reject');
+    }
+    const g = next.game;
+    if (draft && (!g || g.phase !== 'play' || g.theme !== state.game.theme ||
+        !g.hand.some(c => c.id === draft.id))) clearDraft();
+    state = next;
+    state.until = performance.now() + (g?.remaining || 0);
+    if (next.event === 'join' && menu && g) hall.send({ type: 'pause', paused: true });
+    if (unlocked && next.deck === lockedId && !next.unlocked) unlock();
+    render();
+  }
+
+  const hall = connectHall(deckId, receive, status);
+  function move(type, data = {}) {
+    hall.send({ type, revision: state.game.revision, ...data });
+  }
+  form.onsubmit = e => {
+    e.preventDefault();
+    if (draft && !submit.disabled) move('play', { card: draft.id, word: input.value });
+  };
+
+  function choose(card) {
+    if (state.mode === 'voice') return move('play', { card: card.id });
+    if (draft?.id !== card.id) input.value = card.letter;
+    draft = card;
+    form.hidden = false;
+    input.lang = state.deck;
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  function settings() {
+    const deck = h('select', 'btn');
+    const mode = h('select', 'btn');
+    for (const d of decks) deck.add(new Option(d.name, d.id));
+    deck.add(new Option('Argentina 🔒', lockedId));
+    mode.add(new Option(t.voice, 'voice'));
+    mode.add(new Option(t.text, 'text'));
+    deck.value = state.deck;
+    mode.value = state.mode;
+    for (const [control, title] of [[deck, t.deck], [mode, t.mode]]) {
+      const label = h('label', 'online-option', title);
+      control.disabled = state.seat !== 0;
+      control.onchange = () => hall.send({ type: 'settings', deck: deck.value, mode: mode.value });
+      label.append(control);
+      board.append(label);
+    }
+  }
+
+  function render() {
+    clearInterval(timer);
+    const { seat, game: g, mode, connected, ready } = state;
+    const top = h('div', 'online-bar');
+    const toggle = action(enabled[mode] ? t.sound : t.silent, () => {
+      enabled[mode] = !enabled[mode];
+      try { localStorage.setItem('offhand.sound.' + mode, String(enabled[mode])); } catch {}
+      if (enabled[mode]) sound.resume();
+      render();
+    }, 'quiet small');
+    toggle.setAttribute('aria-pressed', String(enabled[mode]));
+    top.append(g ? action(menu ? lang.menu.resume : lang.game.menu, () => {
+      menu = !menu;
+      hall.send({ type: 'pause', paused: menu });
+      render();
+    }, 'quiet small') : action(lang.setup.back, leave, 'quiet small'), toggle);
+    board.replaceChildren(top);
+    form.hidden = !draft || menu || !ready;
+    if (menu && g) {
+      board.append(h('p', 'lead', t.leave), action(lang.menu.leave, leave),
+        action(lang.menu.quit, () => {
+          if (confirm(t.quit)) hall.send({ type: 'quit' });
+        }, 'quiet'));
+      return;
+    }
+    if (!g) {
+      board.append(h('h2', 'title', t.title), h('p', 'lead', connected ? t.ready : t.waiting));
+      settings();
+    }
+    if (state.deck === lockedId && !unlocked) {
+      board.append(action(t.unlock, () => requestDeck(deck => {
+        unlocked = deck;
+        unlock();
+      })));
+      return;
+    }
+    if (connected && !ready) board.append(h('p', 'lead', state.paused ? t.pause : t.locked));
+    if (!g) {
+      if (seat === 0) {
+        const start = action(lang.setup.start, () => hall.send({ type: 'start', deck: state.deck, mode }), 'big');
+        start.disabled = !ready;
+        board.append(start);
+      } else board.append(h('p', 'lead', t.host));
+      return;
+    }
+    if (!connected) board.append(h('p', 'lead', t.paused), h('p', '', t.leave));
+    if (!ready) return;
+
+    const other = 1 - seat;
+    board.append(h('div', 'online-score', [
+      fill(lang.cover.round, { n: g.round }), t.you + ' ' + g.scores[seat], t.other + ' ' + g.scores[other],
+    ].join(' · ')));
+    if (g.phase !== 'play') {
+      const end = g.phase === 'gameEnd';
+      const result = end ? (g.winners.length > 1 ? lang.end.draw :
+        g.winners.includes(seat) ? lang.end.win : lang.end.loss) :
+        g.lastRound.winner === seat ? lang.round.won : lang.round.left;
+      board.append(h('h2', 'title', result),
+        h('p', 'lead', t.you + ' +' + g.lastRound.points[seat] + ' · ' + t.other + ' +' + g.lastRound.points[other]),
+        action(end ? lang.end.again : lang.round.next, () => move('next')));
+      if (end) board.append(action(lang.end.home, () => hall.send({ type: 'quit' }), 'quiet'));
+      return;
+    }
+    const deck = unlocked?.id === state.deck ? unlocked : decks.find(d => d.id === state.deck);
+    const theme = h('h2', 'title', deck.themes[g.theme]);
+    theme.lang = state.deck;
+    board.append(h('div', '', t.cards + ' ' + g.opponentCount), theme);
+    const answers = h('div', 'online-answers');
+    for (const play of g.played) {
+      const row = h('div');
+      row.append(h('small', '', play.player === seat ? t.you : t.other),
+        h('strong', '', play.word || play.card.letter));
+      answers.append(row);
+    }
+    board.append(answers);
+    if (g.pending === other) {
+      const reject = action(lang.game.reject, () => move('reject'));
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((state.until - performance.now()) / 1000));
+        reject.textContent = lang.game.reject + ' · ' + left;
+        reject.disabled = !left;
+      };
+      tick();
+      timer = setInterval(tick, 150);
+      board.append(reject);
+    } else {
+      const pass = action(g.passes[seat] ? lang.game.passWaiting : lang.game.pass, () => move('pass'), 'quiet');
+      pass.disabled = g.pending !== -1;
+      pass.setAttribute('aria-pressed', String(g.passes[seat]));
+      board.append(pass);
+    }
+    const hand = h('div', 'online-hand');
+    for (const card of g.hand) {
+      const b = fillCard(lang, button('tile'), card);
+      b.onclick = () => choose(card);
+      b.disabled = g.locked;
+      hand.append(b);
+    }
+    board.append(hand);
+    submit.disabled = g.locked;
+    if (state.event === 'invalid') board.append(h('small', '', draft ? t.error : t.stale));
+  }
+}

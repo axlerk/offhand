@@ -1,3 +1,4 @@
+import { openOnline } from './online.js';
 import { lockedId, requestDeck } from './locked.js';
 // Offhand: the controller. Screens, saved game, the challenge window.
 import { createGame, seededRng } from './core.js';
@@ -163,6 +164,15 @@ function buildOverlay(name) {
         },
         onResume: resumeSaved,
         onDuel: () => startNew('duel', 2, S.setupDeck),
+        onOnline: () => {
+          S.screen = 'online';
+          stage.hidden = true;
+          wake();
+          openOnline(lang, S.setupDeck.id, () => {
+            stage.hidden = false;
+            show('cover');
+          });
+        },
         onParty: () => show('setup'),
         onRules: () => { S.rulesBack = 'cover'; show('rules'); },
       });
@@ -356,7 +366,7 @@ async function wake() {
   asking = true;
   try {
     const sentinel = await navigator.wakeLock.request('screen');
-    if (!S.game) {
+    if (!S.game && S.screen !== 'online') {
       // The table was left while the request was pending.
       sentinel.release().catch(() => { /* already released */ });
     } else {
@@ -374,7 +384,7 @@ function unwake() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && S.game) wake();
+  if (document.visibilityState === 'visible' && (S.game || S.screen === 'online')) wake();
 });
 
 // ---------- Layout ----------
