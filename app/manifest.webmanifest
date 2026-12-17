@@ -2,7 +2,7 @@
   "name": "Offhand",
   "short_name": "Offhand",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "start_url": "./",
   "scope": "./",
   "background_color": "#1E3B34",

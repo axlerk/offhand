@@ -22,11 +22,10 @@ function flip(el, fromRect, ms) {
   const b = center(el.getBoundingClientRect());
   if (!b.w) return;
   // Rectangles use screen axes. Translate in the destination parent's
-  // axes, undoing the stage rotation and the far player's half turn.
+  // axes, undoing the stage scale and the far player's half turn.
   const scale = uiScale();
   let x = (a.x - b.x) / scale;
   let y = (a.y - b.y) / scale;
-  if (el.closest('#stage.land')) [x, y] = [y, -x];
   if (el.closest('.seat.s1')) [x, y] = [-x, -y];
   anim(el, [
     { translate: x + 'px ' + y + 'px', scale: a.w / b.w },
@@ -264,7 +263,40 @@ export function createTable(root, o) {
   }
 
   // ---------- Sizing ----------
-  function fitDuel(game) {
+  function fitWideDuel(game) {
+    // Both hands share the available height equally. Reserve space for
+    // the middle shelf and two lines of text facing each player.
+    const css = getComputedStyle(el);
+    const height = el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+    const sw = Math.max(32, Math.min(62, height * 0.125));
+    el.style.setProperty('--sw', sw + 'px');
+    el.style.setProperty('--sh', sw * RATIO + 'px');
+    const cap = Math.max(32, Math.min(88, (height - sw * RATIO - 128) / (2 * RATIO)));
+    seats.forEach(({ hand }, seat) => {
+      hand.style.maxWidth = '';
+      hand.style.minHeight = '';
+      const n = Math.max(5, game.players[seat].hand.length);
+      const gap = n > 7 ? 3 : 6;
+      hand.style.gap = gap + 'px';
+      const tw = Math.max(32, Math.min(cap, (hand.clientWidth - gap * (n - 1) - 1) / n));
+      hand.style.setProperty('--tw', tw + 'px');
+      hand.style.setProperty('--th', tw * RATIO + 'px');
+      hand.style.setProperty('--fs', tw * 0.68 + 'px');
+      hand.style.setProperty('--dot', (tw < 48 ? 3 : 5) + 'px');
+    });
+    fitDuelText(Math.min(30, Math.max(19, height * 0.059)));
+  }
+
+  function fitDuelText(fontSize) {
+    el.style.setProperty('--tfs', fontSize + 'px');
+    while (themeEls.some(t => t.scrollHeight > t.clientHeight + 1) && fontSize > 14) {
+      fontSize -= 1;
+      el.style.setProperty('--tfs', fontSize + 'px');
+    }
+  }
+
+  function fitDuel(game, wide) {
+    if (wide) return fitWideDuel(game);
     const W = root.clientWidth;
     const H = root.clientHeight;
     // Larger screens can also use more of the row for cards. Reserve
@@ -275,7 +307,7 @@ export function createTable(root, o) {
     const sw = H <= 740 ? 56 : 62;
     el.style.setProperty('--sw', sw + 'px');
     el.style.setProperty('--sh', sw * RATIO + 'px');
-    let fontSize = Math.max(22, Math.min(30, H * 0.034));
+    const fontSize = Math.max(22, Math.min(30, H * 0.034));
     seats.forEach((u, seat) => {
       const n = game.players[seat].hand.length;
       let tw = tw1;
@@ -287,6 +319,7 @@ export function createTable(root, o) {
         maxW = per * tw + (per - 1) * 8 + 'px';
       }
       const th = tw * RATIO;
+      u.hand.style.gap = '';
       u.hand.style.maxWidth = maxW;
       u.hand.style.setProperty('--tw', tw + 'px');
       u.hand.style.setProperty('--th', th + 'px');
@@ -294,31 +327,27 @@ export function createTable(root, o) {
       u.hand.style.setProperty('--dot', (tw >= 56 ? 5 : 4) + 'px');
       u.hand.style.minHeight = tw1 * RATIO + 'px';
     });
-    el.style.setProperty('--tfs', fontSize + 'px');
-    while (themeEls.some(t => t.scrollHeight > t.clientHeight + 1) && fontSize > 14) {
-      fontSize -= 1;
-      el.style.setProperty('--tfs', fontSize + 'px');
-    }
+    fitDuelText(fontSize);
   }
 
-  function fitParty(game) {
-    const W = root.clientWidth;
+  function fitParty(game, wide) {
     const H = root.clientHeight;
-    // Theme: 28 px, at most three lines when the screen is tall, two when short.
     const maxLines = H >= 740 ? 3 : 2;
     let fs = 28;
-    partyTheme.style.height = maxLines * 28 * 1.14 + 'px';
+    partyTheme.style.height = wide ? '100%' : maxLines * 28 * 1.14 + 'px';
+    const sw = wide
+      ? Math.min(62, H * 0.15, Math.floor((partyTheme.parentElement.clientWidth - 48) / 3))
+      : count <= 4 ? (H <= 740 ? 56 : 62) : 44;
+    el.style.setProperty('--sw', sw + 'px');
+    el.style.setProperty('--sh', sw * RATIO + 'px');
     partyTheme.style.fontSize = fs + 'px';
     while (partyTheme.scrollHeight > partyTheme.clientHeight + 1 && fs > 14) {
       fs -= 2;
       partyTheme.style.fontSize = fs + 'px';
     }
-    const sw = count <= 4 ? (H <= 740 ? 56 : 62) : 44;
-    el.style.setProperty('--sw', sw + 'px');
-    el.style.setProperty('--sh', sw * RATIO + 'px');
     const rowsH = rowsEl.clientHeight;
     const rowH = rowsH / count;
-    const th = Math.min(78 + (uiScale() - 1) * 40, Math.max(32, rowH - 10));
+    const th = Math.min(78 + (uiScale() - 1) * 40, Math.max(32, rowH - (wide && rowH < 60 ? 5 : 10)));
     const gap = 6;
     rows.forEach((r, i) => {
       const n = game.players[i].hand.length;
@@ -333,13 +362,13 @@ export function createTable(root, o) {
       r.hand.style.setProperty('--dot', (th >= 60 ? 5 : 4) + 'px');
       r.hand.style.setProperty('--ml', ml + 'px');
     });
-    return W;
   }
 
   function fit(game) {
     const g = game || lastGame;
     if (!g || !root.clientWidth) return;
-    if (duel) fitDuel(g); else fitParty(g);
+    const wide = el.closest('#stage').classList.contains('land');
+    if (duel) fitDuel(g, wide); else fitParty(g, wide);
   }
 
   // opts: { fly: DOMRect, back: {id, rect}, pop: id, theme: bool }

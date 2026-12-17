@@ -9,6 +9,9 @@ On one phone, choose between two players with the phone flat between them (the f
 two to seven looking from one side. Russian, Spanish and English, chosen on the cover. It installs to the iPhone
 Home Screen and both shared-device modes work offline.
 
+Both orientations are supported. In landscape, duel players sit along the long edges.
+Group play puts the theme on the left and each player's letters on the right.
+
 ## Online duel
 
 Choose the online duel on each device. There is one public two-seat lobby without accounts, links or

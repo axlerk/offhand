@@ -1,5 +1,22 @@
 # Audit
 
+## Landscape layouts, 2026-12-17
+
+- The manifest allows either orientation. The stage now follows the viewport axes.
+  Only the far player's hand, theme and results turn 180 degrees. The group layout
+  places the prompt and played cards to the left of the player rows.
+- Checked 13 local states in Chrome, including 568 × 320, 667 × 375, 844 × 390,
+  852 × 393, 900 × 700, 1024 × 768 and 1180 × 820. A first pass cut off the
+  seventh player. Fixed the grid tracks and rechecked the last row. Portrait
+  geometry at 393 × 852 and 440 × 956 matched the previous measurements.
+- Resized active duel and seven-player tables through both orientations with
+  regular and penalty hands. Checked the theme, letters and restored card sizes.
+  Also exercised long prompts with simulated side and bottom insets.
+- Tested online play in two Chrome profiles in Russian, Spanish and English.
+  Rotated with a draft open and checked the compact layout with a simulated
+  180-pixel visible viewport. Real iOS keyboard behaviour, installed app
+  rotation and physical device safe areas still need device testing.
+
 ## Adaptive tablet sizing, 2026-12-17
 
 - The interface grows up to 45% when the short side exceeds 480 CSS pixels and the

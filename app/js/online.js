@@ -63,6 +63,7 @@ export function openOnline(lang, deckId, onLeave) {
   const viewport = window.visualViewport;
   function fit() {
     root.style.height = viewport.height + 'px';
+    root.classList.toggle('compact', viewport.height < 270);
     root.style.top = viewport.offsetTop + 'px';
   }
   if (viewport) {
@@ -248,7 +249,7 @@ export function openOnline(lang, deckId, onLeave) {
     const deck = unlocked?.id === state.deck ? unlocked : decks.find(d => d.id === state.deck);
     const theme = h('h2', 'title', deck.themes[g.theme]);
     theme.lang = state.deck;
-    board.append(h('div', '', t.cards + ' ' + g.opponentCount), theme);
+    board.append(h('div', 'online-count', t.cards + ' ' + g.opponentCount), theme);
     const answers = h('div', 'online-answers');
     for (const play of g.played) {
       const row = h('div');

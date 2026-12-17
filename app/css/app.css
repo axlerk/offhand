@@ -44,12 +44,11 @@ button { font-family: inherit; touch-action: manipulation; -webkit-user-select: 
 :focus-visible { outline: 2px solid var(--chalk); outline-offset: 3px; }
 [hidden] { display: none !important; }
 
-/* ---------- Stage: portrait coordinates, turned when the phone lies sideways ---------- */
+/* ---------- Stage ---------- */
 #stage {
   position: fixed; overflow: hidden; transform-origin: 50% 50%;
   --pt: var(--e-t); --pr: var(--e-r); --pb: var(--e-b); --pl: var(--e-l);
 }
-#stage.land { --pt: var(--e-r); --pr: var(--e-b); --pb: var(--e-l); --pl: var(--e-t); }
 #table, #overlay { position: absolute; inset: 0; }
 #overlay { z-index: 20; background: var(--board); }
 
@@ -317,7 +316,7 @@ button.tile:disabled { opacity: .5; cursor: default; }
 .unlock input { font: 18px var(--font); padding: 10px; border-radius: 8px; width: 100%; user-select: text; }
 .unlock [role=alert] { color: var(--yellow); }
 
-/* The dialog and online UI live outside the rotated stage. Leave the
+/* The dialog and online UI live outside the shared stage. Leave the
    visual viewport wrapper unscaled so the keyboard offset stays in pixels. */
 .unlock, .online-board, .online-form { zoom: var(--ui-scale, 1); }
 
@@ -354,3 +353,135 @@ button.tile:disabled { opacity: .5; cursor: default; }
 }
 .online:has(.online-form:not([hidden])) .online-board { gap: 8px; }
 .online:has(.online-form:not([hidden])) .title { font-size: 21px; }
+
+/* Landscape duel. Scores and actions flank each hand along the long edges. */
+.land .duel { gap: 4px; }
+.land .seat {
+  position: relative; display: grid; align-items: center; gap: 6px;
+  grid-template-columns: min(20%, 152px) minmax(0, 1fr) min(20%, 152px);
+}
+.land .seat .bar, .land .barmain { display: contents; }
+.land .seat .score { justify-content: center; }
+.land .seat .acts { grid-area: 1 / 3; justify-content: center; }
+.land .acts .btn { white-space: normal; line-height: 1.1; padding-inline: 8px; }
+.land .acts .chal:not([hidden]) + .pass { display: none; }
+.land .seat .note { left: 79%; font-size: 12px; }
+.land .noting .score { visibility: visible; }
+.land .hand {
+  grid-area: 1 / 2; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding-block: 4px;
+  justify-content: safe center;
+}
+.land .duel .shelf { padding-block: 2px; }
+.land .duel .slot { height: calc(var(--sh) + 28px); }
+.land .duel .slot::before, .land .duel .sc { top: 14px; }
+
+/* The group shares a prompt on the left. Each player gets a full row on the right. */
+.land .party {
+  display: grid; grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
+  grid-template-rows: minmax(0, 1fr) auto minmax(52px, .55fr);
+  gap: 8px 16px;
+}
+.land .rows { grid-area: 1 / 2 / -1; }
+.land .ptop { min-height: 0; padding-top: 40px; }
+.land .ptheme { margin: 0; overflow-wrap: anywhere; }
+.land .pshelf { gap: 8px; padding-inline: 8px; }
+.land .pbottom { align-items: start; }
+.land .pbar { justify-content: center; flex-wrap: wrap; width: 100%; }
+.land .pbar .btn { padding-inline: 10px; }
+.land .pbar .off, .land .pbar .btn:disabled:not(.chal) { display: none; }
+.land .pl { width: 48px; }
+.land .pl b { font-size: 24px; }
+.land .pl small { font-size: 11px; }
+@media (max-height: 480px) {
+  .land .party .phand .tile, .land .duel .tile { padding-block: 2px; }
+  .land .party .phand .dots, .land .duel .tile .dots { height: 9px; }
+  .land .party .pl b { font-size: 20px; }
+  .land .party .pl small { margin-top: 0; }
+}
+
+/* Landscape panels can scroll in short windows. */
+.land .overlay:not(.split) { overflow-y: auto; justify-content: flex-start; }
+.land .overlay:not(.split) > .panel { flex: none; margin-block: auto; }
+.land .cover { gap: 12px; }
+.land .cover .langs { order: -1; position: static; padding: 0; }
+.land .cover .install { position: static; }
+.land .cover .panel {
+  display: grid; width: 100%; max-width: 820px; grid-template-columns: 1fr 1.1fr;
+  gap: 16px 5%; justify-items: center;
+}
+.land .cover .brand { --tw: min(38px, calc((var(--W) - 130px) / 20 - 4px)); align-self: end; }
+.land .cover .lead { align-self: start; }
+.land .cover .stack { grid-area: 1 / 2 / 3; }
+.land .rules .panel { max-width: 560px; }
+.land .split { padding: 0 max(8px, var(--pr)) 0 max(8px, var(--pl)); }
+.land .half {
+  min-height: 0; flex-flow: row wrap; align-content: center; overflow-y: auto;
+  gap: 8px 18px; padding: 8px;
+}
+.land .half h2 { font-size: clamp(23px, 4vh, 36px); }
+.land .half .total { width: 100%; }
+.land .half .left { max-width: 55%; }
+.land .half .btn.big { min-height: 44px; }
+.land .party-result .panel { max-width: 600px; }
+@media (max-height: 480px) {
+  .land .party-result .panel { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; }
+  .land .party-result .title { align-self: end; font-size: 23px; }
+  .land .party-result .results { grid-area: 1 / 2 / 3; gap: 3px; }
+  .land .party-result .rline { min-height: 34px; }
+  .land .party-result .panel > :last-child { align-self: start; justify-self: center; }
+  .land .cover {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: repeat(4, auto); align-content: safe center; justify-items: center;
+    gap: 10px 4%; padding-block: max(8px, var(--pt)) max(8px, var(--pb));
+  }
+  .land .cover > .panel { display: contents; }
+  .land .cover .stack { grid-area: 1 / 2 / 5; }
+  .land .cover .langs { gap: 4px; }
+  .land .cover .langs .btn { padding-inline: 8px; }
+  .land .cover .install { padding: 0; }
+  .land .cover .btn.choice { min-height: 50px; padding: 6px 10px; }
+  .land .cover .stack { gap: 6px; }
+  .land .cover .hint { font-size: 12px; }
+  .land .cover .lead { font-size: 16px; }
+  .land .half .left .tile { --tw: 28px; --th: 36px; --fs: 18px; padding: 1px 0; }
+  .land .half .left .dots { height: 8px; }
+  .land .half { gap: 4px 12px; }
+  .land .gain b { font-size: 24px; }
+  .land .half .btn { padding-inline: 16px; }
+}
+
+/* Keep the text field in the visual viewport when the keyboard opens. */
+@media (orientation: landscape) {
+  .online-board:has(.online-hand) {
+    width: min(100%, 1024px); display: grid; align-content: safe center;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); justify-items: center;
+    grid-template-areas: "nav nav" "score count" "theme hand" "answers action" "error error";
+    gap: 12px 20px;
+  }
+  .online-board:has(.online-hand) .online-bar { grid-area: nav; width: 100%; }
+  .online-score { grid-area: score; }
+  .online-count { grid-area: count; }
+  .online-board:has(.online-hand) .title { grid-area: theme; font-size: clamp(20px, 3.2vw, 30px); }
+  .online-answers { grid-area: answers; }
+  .online-board > .btn { grid-area: action; }
+  .online-board > small { grid-area: error; }
+  .online-hand { grid-area: hand; gap: 6px; container-type: inline-size; }
+  .online-hand .tile { --tw: min(calc((100cqw - 26px) / 5), 82px); }
+  .online.compact:has(.online-form:not([hidden])) .online-board:has(.online-hand) {
+    grid-template-areas: "theme action" "answers error"; gap: 4px 12px;
+  }
+  .online.compact:has(.online-form:not([hidden])) :is(.online-bar,.online-score,.online-count,.online-hand) { display: none; }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .online-board { gap: 6px; padding-block: 2px; }
+  .online-board:has(.menu-hint) { width: min(100%, 660px); }
+  .online-board .panel:has(.menu-hint) {
+    display: grid; grid-template-columns: 1fr 1fr; max-width: none; gap: 16px;
+  }
+  .online-board .menu-hint { grid-area: 1 / 1; }
+  .online-board .menu-actions { gap: 8px; }
+  .online-board .menu-actions .btn { min-height: 46px; }
+  .online-board .menu-actions .quit { margin-top: 6px; }
+  .online-board:has(.online-option) .title { font-size: 24px; }
+}
