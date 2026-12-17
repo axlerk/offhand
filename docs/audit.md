@@ -20,8 +20,9 @@
   to get the new client. New clients receive an update prompt on a digest mismatch.
 - Both Argentina clients send a layout and prompt digest after local decryption.
   The server checks a pinned digest. This is a consistency check, not proof of a password.
-  The layout is held with the game. Commit `a540f97` remains a public source for the old
-  distribution. Prompt text and the password are excluded from the protocol.
+  The layout is held with the game. The previously published commit `a540f97` exposed
+  the old distribution. Removing a commit from main does not guarantee that copies or
+  direct links disappear. Prompt text and the password are excluded from the protocol.
 - The runtime handles heartbeat replies. A durable alarm settles challenges, detects missed
   heartbeats and cleans up saves. The socket attachments retain pause and unlock state.
   Production duration and alarm latency remain unmeasured. See Cloudflare's
@@ -30,15 +31,21 @@
 
 ### Build and browser checks
 
-- Local `npm run build:ci` passed 39 tests. Room tests use simulated sockets, storage and
+- Local `npm run build:ci` passed 40 tests. Room tests use simulated sockets, storage and
   time for admission, replacement, pause, reconstruction, challenge deadlines, quit,
   release, expiry, reverse-order recovery and invalid private layouts.
+- Reproduced a race in which settling a challenge closed a one-second-old connection
+  awaiting its join message. The regression test reconstructs the room, completes the
+  join and checks that an unauthenticated ping cannot extend the 60-second join deadline.
 - Initial HTML, CSS and 21 JavaScript files in `dist/` total 145,884 bytes,
   or 49,151 bytes gzipped separately at level 9 with Node zlib. This excludes icons,
   manifest, service worker and the encrypted deck. These are asset sizes, not network timings.
-- Reviewed 393 × 852 Chrome screenshots of the English lobby and table. Navigation and
-  sound sit above the settings. The topic, challenge area and five cards fit without
-  scrolling. The Russian score label now uses the informal singular.
+- Checked 30 Chrome viewport captures across Russian, Spanish and English at 320 × 568
+  and 393 × 852. Each run covered the cover, host lobby, table, typed draft during a
+  challenge and pause menu. Automated bounds checks found no overflow in the sampled
+  controls. Visual review of the small-screen lobbies and drafts showed five cards in
+  one row and enough room for the challenge and send buttons. The Russian score label
+  uses the informal singular. These samples used short answers and no virtual keyboard.
 - Exercised text entry and rejection, pause, return, spoken play, both private unlocks
   and denial of a third profile in local Chrome with 393 × 852 and 820 × 1180 viewports.
   A stale visible theme initially masked an incomplete socket close. After fixing the
