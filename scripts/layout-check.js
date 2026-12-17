@@ -114,7 +114,7 @@ async function check(base, browser) {
 
 const STATES = ['', 'duel-mid', 'duel-bighand', 'party3-mid', 'party7-mid', 'party7-bighand', 'duel-roundEnd', 'party-gameEnd', 'setup', 'rules', 'menu'];
 const SIZES = [[320, 568], [393, 852], [852, 393], [820, 1180], [1180, 820]];
-const LANGS = ['ru', 'en'];
+const LANGS = ['ru', 'es', 'en'];
 
 async function shoot(base, browser, dir) {
   mkdirSync(dir, { recursive: true });
