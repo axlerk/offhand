@@ -20,6 +20,7 @@ export function coverScreen(o) {
   const box = panel();
   const brand = h('h1', 'brand');
   brand.setAttribute('aria-label', t.title);
+  brand.style.setProperty('--letters', t.title.length);
   Array.from(t.title.toUpperCase()).forEach((ch) => brand.append(
     ch === ' ' ? h('span', 'gap') : letterCard(ch, isVowel(o.deck, ch))));
   const stack = h('div', 'stack');

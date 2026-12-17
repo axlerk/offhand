@@ -14,6 +14,15 @@
 - Used two local clients with Russian, English and Spanish UI to check the
   lobby, match, draft and menu, including a simulated short keyboard viewport.
   Physical iPad text sharpness and WebKit keyboard behavior remain unverified.
+- Follow-up clean-up: one landscape block instead of four, one short-board
+  breakpoint instead of 740/739 px, one compact cover for small portrait and
+  short landscape windows, board sizes in container units instead of `dvh`/`vw`.
+  The wordmark now fits its own column, so it no longer passes the buttons.
+  `npm run test:layout` runs `test/layout.html` in headless Chrome: it passed,
+  and of 100 screenshots (10 states, five sizes, Russian and English) 77 were
+  byte-identical before and after; the 23 that changed were the cover wordmark,
+  duel prompts and hands (container instead of viewport units) and group slots
+  in landscape. Online play was not rechecked: it needs the Worker.
 
 ## Landscape layouts, 2026-12-17
 

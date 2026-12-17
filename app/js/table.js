@@ -216,14 +216,12 @@ export function createTable(root, o) {
     });
   }
 
-  // Both players have the same space. Refit only on a new prompt or
-  // when its box changes size (rotation, wrapping hands, resuming play).
+  // Shrink a long prompt to the largest whole-pixel size that fits its box.
+  // Both duel prompts have the same box, so the first one is measured.
   const theme = themeEls[0];
-  const observer = new ResizeObserver(() => {
-    if (!theme.clientHeight) return;
+  function fitTheme() {
     themeEls.forEach(t => { t.style.fontSize = ''; });
-    if (theme.scrollHeight <= theme.clientHeight + 1) return;
-    // Find the largest whole-pixel size that fits without walking every size.
+    if (!theme.clientHeight || theme.scrollHeight <= theme.clientHeight + 1) return;
     let low = 14;
     let high = Math.floor(parseFloat(getComputedStyle(theme).fontSize));
     while (low < high) {
@@ -232,15 +230,16 @@ export function createTable(root, o) {
       if (theme.scrollHeight > theme.clientHeight + 1) high = size - 1;
       else low = size;
     }
-    theme.style.fontSize = low + 'px';
-    if (duel) themeEls[1].style.fontSize = theme.style.fontSize;
-  });
+    themeEls.forEach(t => { t.style.fontSize = low + 'px'; });
+  }
+  // The box changes on rotation, when a hand wraps and when the table is shown.
+  const observer = new ResizeObserver(fitTheme);
+  observer.observe(theme);
 
   function renderTheme(game, enter) {
     if (theme.textContent !== game.theme) {
       themeEls.forEach(t => { t.textContent = game.theme || ''; });
-      observer.unobserve(theme);
-      observer.observe(theme);
+      fitTheme();
     }
     if (!enter) return;
     themeEls.forEach((t, i) => {
