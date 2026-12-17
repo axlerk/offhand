@@ -4,10 +4,14 @@
 <pre>Checking layouts…</pre>
 <iframe title="Game" style="border:0"></iframe>
 <script type="module">
-  // Serve this file and app/ on the same localhost origin. Exercise the real
-  // stylesheet and rotate a live game without recreating the table.
-  const frame = document.querySelector('iframe');
+  import { setup } from '../scripts/room-fixture.js';
+  import { seededRng } from '../app/js/core.js';
+
   const output = document.querySelector('pre');
+  // Surface missing controls and failed assertions in the command output.
+  window.onunhandledrejection = e => { output.textContent = String(e.reason); };
+  window.onerror = message => { output.textContent = message; };
+  const frame = document.querySelector('iframe');
   const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const failures = [];
   async function load(state = '') {
@@ -26,30 +30,101 @@
     [852, 393, { t: 0, r: 59, b: 21, l: 59 }],
     [568, 320, { t: 0, r: 44, b: 21, l: 44 }],
   ];
-  const screens = ['', 'setup', 'rules', 'menu', 'duel-mid', 'party7-mid', 'duel-roundEnd', 'party-gameEnd'];
-  for (const [width, height, e] of insets) {
+  async function checkInsets(doc, state, width, height, e) {
     frame.width = width;
     frame.height = height;
-    for (const state of screens) {
-      const doc = await load(state);
-      const root = doc.documentElement.style;
-      for (const side of 'trbl') root.setProperty('--e-' + side, e[side] + 'px');
-      await paint();
-      const parts = doc.querySelectorAll('#stage :is(button, .tile, h1, h2, p, .theme, .ptheme)');
-      for (const el of parts) {
-        const rect = el.getBoundingClientRect();
-        if (!rect.width || el.closest('[hidden], .brand .tile')) continue;
-        const screen = el.closest('.overlay, .table');
-        const scrolls = screen && screen.scrollHeight > screen.clientHeight + 1;
-        const across = rect.left >= e.l - 0.5 && rect.right <= width - e.r + 0.5;
-        const down = scrolls || (rect.top >= e.t - 0.5 && rect.bottom <= height - e.b + 0.5);
-        if (!across || !down) {
-          failures.push((state || 'cover') + ' ' + width + '×' + height + ' safe area ' +
-            el.tagName.toLowerCase() + '.' + el.className + ' "' + el.textContent.trim().slice(0, 16) + '"');
-        }
+    const root = doc.documentElement.style;
+    for (const side of 'trbl') root.setProperty('--e-' + side, e[side] + 'px');
+    await paint();
+    const parts = doc.querySelectorAll('button, .tile, h1, h2, p, .theme, .ptheme, select, input, .stat, .online-answers strong');
+    for (const el of parts) {
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || el.closest('[hidden], .brand .tile')) continue;
+      const screen = el.closest('.overlay, .table, .online-board');
+      const scrolls = screen && screen.scrollHeight > screen.clientHeight + 1;
+      const across = rect.left >= e.l - 0.5 && rect.right <= width - e.r + 0.5;
+      const down = scrolls || (rect.top >= e.t - 0.5 && rect.bottom <= height - e.b + 0.5);
+      if (!across || !down) {
+        failures.push(state + ' ' + width + '×' + height + ' safe area ' +
+          el.tagName.toLowerCase() + '.' + el.className + ' "' + el.textContent.trim().slice(0, 16) + '"');
       }
     }
   }
+
+  const onlineSizes = [...insets, [820, 1180, { t: 0, r: 0, b: 20, l: 0 }],
+    [1180, 820, { t: 0, r: 0, b: 20, l: 0 }]];
+  const screens = ['', 'setup', 'rules', 'menu', 'duel-mid', 'party7-mid', 'duel-roundEnd', 'party-gameEnd'];
+  for (const state of screens) {
+    const doc = await load(state);
+    for (const size of insets) await checkInsets(doc, state || 'cover', ...size);
+  }
+
+  // Exercise the normal online client against a private Room. Only the
+  // transport is substituted, so no test can occupy the public lobby.
+  Math.random = seededRng(24);
+  async function online(mode) {
+    const doc = await load();
+    const room = setup();
+    const host = room.connect();
+    const get = selector => doc.querySelector(selector);
+    const check = (ok, label) => {
+      if (!ok) throw Error('online ' + mode + ': ' + label);
+    };
+    const review = async state => {
+      for (const size of onlineSizes) await checkInsets(doc, 'online ' + state, ...size);
+    };
+    const joined = Promise.withResolvers();
+    doc.defaultView.WebSocket = class {
+      static OPEN = 1;
+      readyState = 1;
+      constructor() {
+        host.send = data => this.onmessage({ data });
+        queueMicrotask(() => this.onopen({ target: this }));
+      }
+      async send(data) {
+        await host.receive(data);
+        joined.resolve();
+      }
+      close() { host.exit(); }
+    };
+
+    doc.querySelectorAll('.cover .choice:not(.resume)')[2].click();
+    await joined.promise;
+    check(get('.online .big')?.disabled, 'host must wait for opponent');
+    const peer = await room.join();
+    if (mode === 'text') {
+      const select = get('.online-option:last-of-type select');
+      select.value = mode;
+      select.dispatchEvent(new Event('change'));
+      await review('lobby');
+    }
+    get('.online .big').click();
+    check(doc.querySelectorAll('.online-hand button').length === 5, 'starting hand');
+    await review(mode);
+    get('.online-hand button').click();
+    if (mode === 'text') {
+      const input = get('.online-form input');
+      const word = input.value + 'abc';
+      input.value = word;
+      await review('draft');
+      check(input.value === word && input.offsetWidth, 'lost draft on rotation');
+      // Simulate the space left above a landscape software keyboard.
+      await checkInsets(doc, 'online keyboard', 852, 180, { t: 0, r: 59, b: 0, l: 59 });
+      check(input.offsetWidth && !get('.online-hand').offsetWidth, 'compact keyboard layout');
+      get('.online-form button').click();
+      check(peer.state.game.played[0]?.word === word, 'text delivery');
+    }
+    check(peer.state.game.pending === 0, 'answer not received');
+    await peer.act('reject', { revision: peer.state.game.revision });
+    check(doc.querySelectorAll('.online-hand button').length === 6, 'penalty card');
+    get('.online-bar button').click();
+    check(peer.state.paused, 'pause');
+    await review('menu');
+    get('.menu-actions .on').click();
+    check(peer.state.ready && get('.online-hand'), 'resume');
+  }
+  await online('voice');
+  await online('text');
 
   for (const state of ['duel-mid', 'duel-bighand', 'party7-mid', 'party7-bighand']) {
     const doc = await load(state);

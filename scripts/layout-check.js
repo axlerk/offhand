@@ -23,14 +23,14 @@ const CHROMES = [
 const shotsAt = process.argv.indexOf('--shots');
 const shotsDir = shotsAt > 0 ? resolve(process.argv[shotsAt + 1]) : null;
 
-// Serve app/ under /app/ and the check page at /layout.html. Nothing else,
-// so private decks never reach the browser.
+// Only the public app and the modules used by the browser test.
+const testFiles = new Set(['/scripts/room-fixture.js', '/worker/room.js', '/worker/match.js', '/worker/layout-hash.js']);
 function serve() {
   const server = http.createServer(async (req, res) => {
     let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
     if (path.endsWith('/')) path += 'index.html';
     const file = path === '/layout.html' ? join(ROOT, 'test/layout.html')
-      : path.startsWith('/app/') ? join(ROOT, path) : null;
+      : path.startsWith('/app/') || testFiles.has(path) ? join(ROOT, path) : null;
     try {
       if (!file) throw new Error('outside');
       const body = await readFile(file);

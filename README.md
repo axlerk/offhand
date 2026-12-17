@@ -84,9 +84,12 @@ or to the table:
 npm run test:layout
 ```
 
-It serves only `app/` and `test/layout.html`, opens headless Chrome (or the binary in `CHROME`), rotates live
-duel and group games through phone and tablet sizes and fails on overflow. Add `-- --shots <dir>` to also save
-screenshots of the review states in Russian and English for a design review.
+The check runs in headless Chrome (or the binary in `CHROME`). It checks safe areas and rotates live
+duel, group and online games through phone and tablet sizes. Online checks use the real client and room
+with a simulated opponent and an in-memory connection. They cover voice and text moves, a draft with a
+simulated keyboard, challenges, pause and resume. They never connect to the public lobby.
+
+Add `-- --shots <dir>` to save screenshots of the local review states in Russian, Spanish and English.
 
 ## Adding a language
 
