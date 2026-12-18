@@ -30,7 +30,6 @@ export default {
     hint: 'Cada uno desde su dispositivo',
     waiting: 'Esperando al segundo jugador',
     ready: 'Ya están los dos',
-    host: 'Ambos pueden cambiar los ajustes. El primer jugador inicia la partida.',
     deck: 'Baraja',
     mode: 'Respuestas',
     voice: 'En voz alta',

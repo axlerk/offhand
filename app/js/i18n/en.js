@@ -30,7 +30,6 @@ export default {
     hint: 'One device each',
     waiting: 'Waiting for a second player',
     ready: 'Both players are here',
-    host: 'Both players can change the settings. The first player starts the game.',
     deck: 'Deck',
     mode: 'Answers',
     voice: 'Aloud',

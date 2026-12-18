@@ -154,13 +154,14 @@ export class Room {
         if (deck === this.deck && mode === this.mode) return;
         this.deck = deck;
         this.mode = mode;
-      } else if (msg.type === 'start' && seat === 0 && this.ready() &&
+      } else if (msg.type === 'start' && this.ready() &&
                  msg.deck === this.deck && msg.mode === this.mode) {
         this.match = new Match(this.deck, this.mode, undefined, this.layout);
       } else return;
       return this.update(msg.type);
     }
-    if (msg.type === 'settings') return;
+    // The other player may have started before this lobby message arrived.
+    if (msg.type === 'settings' || msg.type === 'start') return;
     if (msg.type === 'pause' && typeof msg.paused === 'boolean') {
       if (!!info.paused === msg.paused) return;
       info.paused = msg.paused;

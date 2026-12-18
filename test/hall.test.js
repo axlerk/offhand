@@ -31,7 +31,7 @@ test('fallback heartbeats renew joined seats only and never count as moves', asy
   assert.equal(host.code, 4000);
 });
 
-test('lobby edits merge across seats and stop when the host starts', async () => {
+test('lobby edits merge across seats and stop when play starts', async () => {
   const { join } = setup();
   const host = await join(), guest = await join();
   await Promise.all([
@@ -54,13 +54,26 @@ test('lobby edits merge across seats and stop when the host starts', async () =>
   assert.equal(guest.state.mode, 'voice');
 });
 
-test('only compatible players occupy seats, the host starts and a replacement evicts the old socket', async () => {
+test('either seat can start once both are ready, and a second start is ignored', async () => {
+  for (const seat of [0, 1]) {
+    const { join } = setup();
+    const first = await join();
+    await first.act('start', settings);
+    assert.equal(first.state.game, undefined);
+    const players = [first, await join()];
+    await players[seat].act('start', settings);
+    const dealt = players.map(ws => ws.state);
+    for (const state of dealt) assert.equal(state.game.hand.length, 5);
+    await players[1 - seat].act('start', settings);
+    players.forEach((ws, i) => assert.equal(ws.state, dealt[i]));
+  }
+});
+
+test('only compatible players occupy seats and a replacement evicts the old socket', async () => {
   const { join, wake } = setup();
   assert.equal((await join(undefined, 'old')).code, 4004);
   const a = await join(), b = await join();
   assert.equal((await join()).code, 4001);
-  await b.act('start', settings);
-  assert.equal(a.state.game, undefined);
   const replacement = await join(a.token);
   assert.equal(a.code, 4002);
   a.exit();

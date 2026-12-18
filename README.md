@@ -16,7 +16,7 @@ Group play puts the theme on the left and each player's letters on the right.
 
 Choose the online duel on each device. There is one public two-seat lobby without accounts, links or
 a room password. Anyone can take an open seat. Both players can change the deck and answer mode
-in the lobby. The first player starts when both are present. Both devices must unlock Argentina locally to use it.
+in the lobby. Either player can start once both are present. Both devices must unlock Argentina locally to use it.
 
 The same duel table runs on both devices. Your letters are at the bottom, with the other player's
 cards face down at the top. The central shelf shows up to three plays. Typed answers appear below it.

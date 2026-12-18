@@ -93,24 +93,24 @@
     doc.querySelectorAll('.cover .choice:not(.resume)')[2].click();
     await joined.promise;
     if (seat === 0) {
-      check(get('.online .big')?.disabled, 'host must wait for opponent');
+      check(get('.online .big')?.disabled, 'must wait for opponent');
       peer = await room.join();
       const select = get('select[name=mode]');
       select.value = mode;
       select.dispatchEvent(new Event('change'));
       await peer.act('settings', { deck: 'es' });
-      check(get('select[name=deck]').value === 'es' && get('select[name=mode]').value === mode, 'host settings sync');
+      check(get('select[name=deck]').value === 'es' && get('select[name=mode]').value === mode, 'settings sync');
       await review('lobby');
-      get('.online .big').click();
     } else {
-      check(!get('.online .big'), 'only the host can start');
       const deck = get('select[name=deck]');
       check(!deck.disabled && !get('select[name=mode]').disabled, 'guest controls');
       deck.value = 'en';
       deck.dispatchEvent(new Event('change'));
       check(peer.state.deck === 'en', 'guest settings sync');
-      await peer.act('start', { deck: peer.state.deck, mode });
     }
+    const start = get('.online .big');
+    check(start && !start.disabled, 'both seats can start');
+    start.click();
     const hand = get('.online .s0 .hand');
     const backs = get('.online .remote .hand');
     check(hand.querySelectorAll('button').length === 5, 'starting hand');

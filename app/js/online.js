@@ -247,11 +247,10 @@ export function openOnline(lang, deckId, onLeave) {
     }
     if (connected && !ready) board.append(h('p', 'lead', state.paused ? t.pause : t.locked));
     if (!g) {
-      if (seat === 0) {
-        const start = action(lang.setup.start, () => hall.send({ type: 'start', deck: state.deck, mode }), 'big');
-        start.disabled = !ready;
-        board.append(start);
-      } else board.append(h('p', 'lead', t.host));
+      const { deck } = state;
+      const start = action(lang.setup.start, () => hall.send({ type: 'start', deck, mode }), 'big');
+      start.disabled = !ready;
+      board.append(start);
       return;
     }
     if (!connected) board.append(h('p', 'lead', t.paused), h('p', '', t.leave));
