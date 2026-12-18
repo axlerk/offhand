@@ -82,7 +82,10 @@ button { font-family: inherit; touch-action: manipulation; -webkit-user-select: 
 /* ---------- Letter cards ---------- */
 .tile {
   position: relative; flex: none; width: var(--tw, 3.875rem); height: var(--th, 4.875rem);
-  display: flex; flex-direction: column; align-items: center; padding: 0.25rem 0;
+  /* The frame sits on the padding edge, so a smaller card moves both together
+     and the dots stay inside the frame. */
+  --inset: 0.25rem;
+  display: flex; flex-direction: column; align-items: center; padding: var(--inset) 0;
   border: 0; border-radius: 0.375rem; background: var(--paper); color: var(--c);
   font: 800 var(--fs, 2.75rem)/1 var(--font);
   box-shadow: 0 2px 0 rgba(0, 0, 0, .28), 0 4px 7px -2px rgba(0, 0, 0, .4);
@@ -91,7 +94,7 @@ button { font-family: inherit; touch-action: manipulation; -webkit-user-select: 
 .tile.v { --c: var(--vowel); }
 .tile.c { --c: var(--cons); }
 .tile::before { /* thin inner frame in the letter colour */
-  content: ""; position: absolute; inset: 0.25rem; border: 1px solid var(--c); border-radius: 0.1875rem;
+  content: ""; position: absolute; inset: var(--inset); border: 1px solid var(--c); border-radius: 0.1875rem;
   opacity: .5; pointer-events: none;
 }
 button.tile { cursor: pointer; }
@@ -238,7 +241,7 @@ button.tile:disabled { opacity: .5; cursor: default; }
   margin-left: min(0.375rem, (100cqw - var(--cards) * var(--tw)) / (var(--cards) - 1));
 }
 @container (height < 4.375rem) {
-  .phand .tile { --dot: 0.25rem; }
+  .phand .tile { --dot: 0.25rem; --inset: 2px; }
 }
 .pbottom { flex: none; position: relative; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; }
 .pbar { display: flex; gap: 0.5rem; align-items: center; justify-content: center; }
@@ -273,7 +276,6 @@ button.tile:disabled { opacity: .5; cursor: default; }
   --tw: min(2.375rem, (100cqw + 0.25rem) / var(--letters) - 0.25rem);
   --th: calc(var(--tw) * 1.3); --fs: calc(var(--tw) * .72); --dot: 0.25rem;
 }
-.cover .brand .tile { padding: 2px 0; }
 .cover .brand .gap { width: calc(var(--tw) * .4); }
 .cover .langs {
   position: absolute; left: 0; right: 0; top: max(0.875rem, var(--e-t)); padding: 0 1rem;
@@ -358,9 +360,8 @@ button.tile:disabled { opacity: .5; cursor: default; }
 .rline { display: flex; align-items: center; gap: 0.625rem; min-height: 2.5rem; text-align: left; }
 .rline .pn { flex: none; width: 1.75rem; text-align: center; font-size: 1.625rem; font-weight: 800; line-height: 1; }
 .rline .left { flex: 1; min-width: 0; justify-content: flex-start; gap: 0.1875rem; max-width: none; }
-.rline .left .tile { --tw: 1.625rem; --th: 2.0625rem; --fs: 1.125rem; --dot: 0.1875rem; padding: 2px 0; border-radius: 0.25rem; }
+.rline .left .tile { --tw: 1.625rem; --th: 2.0625rem; --fs: 1.125rem; --dot: 0.1875rem; --inset: 2px; border-radius: 0.25rem; }
 .rline .left .tile .dots { height: 0.4375rem; gap: 2px; }
-.rline .left .tile::before { inset: 2px; }
 .rline .gains { flex: none; min-width: 4.625rem; text-align: right; display: flex; flex-direction: column; }
 .rline .gains b { font-size: 1.375rem; font-weight: 800; line-height: 1.05; }
 .rline .gains span { font-size: 0.75rem; opacity: .7; white-space: nowrap; }
@@ -538,8 +539,7 @@ button.tile:disabled { opacity: .5; cursor: default; }
 
   /* Phones on their side. */
   @media (max-height: 480px) {
-    .party .phand .tile, .duel .tile { padding-block: 2px; }
-    .party .phand .dots, .duel .tile .dots { height: 0.5625rem; }
+    .party .phand .tile, .duel .tile { --inset: 2px; }
     .party .pl b { font-size: 1.25rem; }
     .party .pl small { margin-top: 0; }
 
@@ -557,8 +557,8 @@ button.tile:disabled { opacity: .5; cursor: default; }
     .party-result .results { grid-area: 1 / 2 / 3; gap: 0.1875rem; }
     .party-result .rline { min-height: 2.125rem; }
     .party-result .panel > :last-child { align-self: start; justify-self: center; }
-    .half .left .tile { --tw: 1.75rem; --th: 2.25rem; --fs: 1.125rem; padding: 1px 0; }
-    .half .left .dots { height: 0.5rem; }
+    .half .left .tile { --tw: 1.75rem; --th: 2.25rem; --fs: 1.125rem; --inset: 2px; }
+    .half .left .dots { height: 0.625rem; }
     .split .half { gap: 0.25rem 0.75rem; }
     .gain b { font-size: 1.5rem; }
     .half .btn { padding-inline: 1rem; }

@@ -213,6 +213,13 @@
         for (const el of table.querySelectorAll('.theme,.ptheme,.hand,.row,.bar')) {
           check(el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1, el.className);
         }
+        // The inner frame sits on the padding edge; dots keep 2px clear of its line.
+        for (const tile of table.querySelectorAll('.s0 .hand .tile, .phand .tile')) {
+          const dot = tile.querySelector('.dots i');
+          if (!dot) continue;
+          const frame = tile.getBoundingClientRect().bottom - parseFloat(getComputedStyle(tile).paddingBottom) - 1;
+          check(dot.getBoundingClientRect().bottom <= frame - 2, 'dots touch the card frame');
+        }
       }
     }
   }
