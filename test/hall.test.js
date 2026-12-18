@@ -69,6 +69,35 @@ test('either seat can start once both are ready, and a second start is ignored',
   }
 });
 
+test('simultaneous next round and replay taps deal once without an error', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const { join, alarm } = setup();
+  const a = await join(), b = await join();
+  await a.act('start', settings);
+  for (;;) {
+    while (a.state.game.phase === 'play') {
+      const { hand, revision } = a.state.game;
+      await a.act('play', { card: hand[0].id, revision });
+      assert.equal(a.state.event, 'play');
+      t.mock.timers.tick(4000);
+      a.ping = b.ping = new Date();
+      alarm();
+    }
+    const { phase, round, revision } = a.state.game;
+    const replay = phase === 'gameEnd';
+    const [first, second] = replay ? [b, a] : [a, b];
+    await first.act('next', { revision });
+    const dealt = second.state;
+    assert.equal(dealt.event, 'next');
+    assert.equal(dealt.game.round, replay ? 1 : round + 1);
+    await second.act('next', { revision });
+    assert.equal(second.state, dealt);
+    await second.act('pass', { revision });
+    assert.equal(second.state.event, 'invalid');
+    if (replay) break;
+  }
+});
+
 test('only compatible players occupy seats and a replacement evicts the old socket', async () => {
   const { join, wake } = setup();
   assert.equal((await join(undefined, 'old')).code, 4004);

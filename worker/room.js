@@ -171,6 +171,9 @@ export class Room {
     if (!this.ready()) return;
     const now = Date.now();
     if (this.match.expire(now)) return this.update('settle');
+    // Both players can advance from the same result screen. The first
+    // request already sent the new deal to both seats.
+    if (msg.type === 'next' && msg.revision < this.match.revision) return;
     if (!this.match.move(seat, msg, now)) return this.send(ws, 'invalid');
     this.update(msg.type, seat);
   }
