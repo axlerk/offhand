@@ -1,6 +1,8 @@
 // Game rules, with no DOM and no timers. The UI owns timing: after play() it
 // waits for its challenge window and then calls settle().
 
+export const WINDOW_MS = 4000;
+
 // Small seedable generator, so tests and replays are deterministic.
 export function seededRng(seed) {
   let a = seed >>> 0;

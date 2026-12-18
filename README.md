@@ -18,6 +18,10 @@ Choose the online duel on each device. There is one public two-seat lobby withou
 a room password. Anyone can take an open seat. The first player sets the deck and answer mode and
 starts when both players are present. Both devices must unlock Argentina locally to use it.
 
+The same duel table runs on both devices. Your letters are at the bottom, with the other player's
+cards face down at the top. The central shelf shows up to three plays. Typed answers appear below it.
+Use the three dots on the shelf to pause or change sound settings.
+
 - Aloud mode assumes you can hear each other in person. Tap a letter and speak. No audio is recorded or sent.
 - Typed mode starts a word with the tapped letter. The other player can play while you type.
   Sending the word starts the four-second challenge window. The next play accepts the previous answer.

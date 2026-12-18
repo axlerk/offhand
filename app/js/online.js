@@ -1,7 +1,8 @@
 import { menuPanel, rulesScreen } from './screens.js';
 import { layout } from './protocol.js';
 import { h, button } from './dom.js';
-import { fillCard } from './cards.js';
+import { createTable } from './table.js';
+import { WINDOW_MS } from './core.js';
 import { decks } from './decks/index.js';
 import { lockedId, requestDeck } from './locked.js';
 import { connectHall } from './hall.js';
@@ -57,6 +58,10 @@ export function openOnline(lang, deckId, onLeave) {
   const sound = chime();
   const root = h('main', 'online');
   const board = h('section', 'online-board');
+  const field = h('section', 'online-table');
+  const answers = h('div', 'online-answers');
+  answers.setAttribute('aria-live', 'polite');
+  field.hidden = true;
   const form = h('form', 'online-form');
   const input = h('input');
   input.setAttribute('aria-label', t.word);
@@ -68,7 +73,7 @@ export function openOnline(lang, deckId, onLeave) {
   form.append(input, submit, action('×', clearDraft, 'quiet'));
   form.lastChild.setAttribute('aria-label', lang.setup.back);
   form.hidden = true;
-  root.append(board, form);
+  root.append(board, field, form);
   document.body.append(root);
   const viewport = window.visualViewport;
   function fit() {
@@ -81,7 +86,7 @@ export function openOnline(lang, deckId, onLeave) {
     viewport.addEventListener('scroll', fit);
   }
 
-  let state, unlocked, draft, timer, menu = false;
+  let state, unlocked, draft, table, menu = false;
   const enabled = { voice: true, text: false };
   for (const mode of Object.keys(enabled)) {
     try {
@@ -90,10 +95,16 @@ export function openOnline(lang, deckId, onLeave) {
     } catch { /* keep defaults */ }
   }
 
+  function hideTable() {
+    table?.clearDrain();
+    field.hidden = true;
+    board.hidden = false;
+  }
+
   function leave() {
     hall.close();
     sound.close();
-    clearInterval(timer);
+    table?.destroy();
     viewport?.removeEventListener('resize', fit);
     viewport?.removeEventListener('scroll', fit);
     root.remove();
@@ -107,7 +118,7 @@ export function openOnline(lang, deckId, onLeave) {
   }
 
   function status(reason) {
-    clearInterval(timer);
+    hideTable();
     form.hidden = true;
     board.replaceChildren(h('p', 'lead', t[reason]));
     if (reason === 'update') navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {});
@@ -127,11 +138,12 @@ export function openOnline(lang, deckId, onLeave) {
     const g = next.game;
     if (draft && (!g || g.phase !== 'play' || g.theme !== state.game.theme ||
         !g.hand.some(c => c.id === draft.id))) clearDraft();
+    const previous = state?.game;
     state = next;
     state.until = performance.now() + (g?.remaining || 0);
     if (next.event === 'join' && menu && g) hall.send({ type: 'pause', paused: true });
     if (unlocked && next.deck === lockedId && !next.unlocked) unlock();
-    render();
+    render(previous);
   }
 
   const hall = connectHall(deckId, receive, status);
@@ -193,9 +205,15 @@ export function openOnline(lang, deckId, onLeave) {
     return panel;
   }
 
-  function render() {
-    clearInterval(timer);
+  function render(previous) {
     const { seat, game: g, mode, connected, ready } = state;
+    form.hidden = !draft || menu || !ready;
+    if (!menu && ready && g?.phase === 'play') return renderDuel(g, previous);
+    if (!field.hidden) hideTable();
+    if (table && g?.phase !== 'play') {
+      table.destroy();
+      table = null;
+    }
     const top = h('div', 'online-bar');
     const toggle = action(enabled[mode] ? t.sound : t.silent, () => {
       enabled[mode] = !enabled[mode];
@@ -204,7 +222,6 @@ export function openOnline(lang, deckId, onLeave) {
       render();
     }, 'quiet small');
     toggle.setAttribute('aria-pressed', String(enabled[mode]));
-    form.hidden = !draft || menu || !ready;
     if (menu && g) {
       // Keep rules, scroll position and confirmation intact on peer updates.
       top.classList.add('paused');
@@ -244,60 +261,75 @@ export function openOnline(lang, deckId, onLeave) {
     board.append(stats('div', 'online-score', [
       [t.round, g.round], [t.you, g.scores[seat]], [t.other, g.scores[other]],
     ]));
-    if (g.phase !== 'play') {
-      const end = g.phase === 'gameEnd';
-      const result = end ? (g.winners.length > 1 ? lang.end.draw :
-        g.winners.includes(seat) ? lang.end.win : lang.end.loss) :
-        g.lastRound.winner === seat ? lang.round.won : lang.round.left;
-      board.append(h('h2', 'title', result),
-        stats('p', 'lead', [
-          [t.you, '+' + g.lastRound.points[seat]], [t.other, '+' + g.lastRound.points[other]],
-        ]),
-        action(end ? lang.end.again : lang.round.next, () => move('next')));
-      if (end) board.append(action(lang.end.home, () => hall.send({ type: 'quit' }), 'quiet'));
-      return;
-    }
+    const end = g.phase === 'gameEnd';
+    const result = end ? (g.winners.length > 1 ? lang.end.draw :
+      g.winners.includes(seat) ? lang.end.win : lang.end.loss) :
+      g.lastRound.winner === seat ? lang.round.won : lang.round.left;
+    board.append(h('h2', 'title', result),
+      stats('p', 'lead', [
+        [t.you, '+' + g.lastRound.points[seat]], [t.other, '+' + g.lastRound.points[other]],
+      ]),
+      action(end ? lang.end.again : lang.round.next, () => move('next')));
+    if (end) board.append(action(lang.end.home, () => hall.send({ type: 'quit' }), 'quiet'));
+  }
+
+  // Seat zero always faces this device. The server sends only the size of
+  // the other hand, so no opponent letters are needed to draw the table.
+  function renderDuel(g, previous) {
+    const { seat, event } = state;
+    const other = 1 - seat;
+    const side = player => player === -1 ? -1 : player === seat ? 0 : 1;
     const deck = unlocked?.id === state.deck ? unlocked : decks.find(d => d.id === state.deck);
-    const theme = h('h2', 'title', deck.themes[g.theme]);
-    theme.lang = state.deck;
-    board.append(stats('div', 'online-count', [[t.cards, g.opponentCount]]), theme);
-    const answers = h('div', 'online-answers');
-    for (const play of g.played) {
-      const row = h('div');
-      row.append(h('small', '', play.player === seat ? t.you : t.other),
-        h('strong', '', play.word || play.card.letter));
-      answers.append(row);
+    const opts = {};
+    if (field.hidden) {
+      board.replaceChildren();
+      board.hidden = true;
+      field.hidden = false;
+      previous = null;
     }
-    board.append(answers);
-    if (g.pending === other) {
-      const reject = action(lang.game.reject, () => move('reject'));
-      const seconds = h('b');
-      const caption = h('span');
-      caption.append(lang.game.reject + ' · ', seconds);
-      reject.replaceChildren(caption);
-      const tick = () => {
-        const left = Math.max(0, Math.ceil((state.until - performance.now()) / 1000));
-        seconds.textContent = left;
-        reject.disabled = !left;
-      };
-      tick();
-      timer = setInterval(tick, 150);
-      board.append(reject);
-    } else {
-      const pass = action(g.passes[seat] ? lang.game.passWaiting : lang.game.pass, () => move('pass'), 'quiet');
-      pass.disabled = g.pending !== -1;
-      pass.setAttribute('aria-pressed', String(g.passes[seat]));
-      board.append(pass);
+    if (!table) {
+      table = createTable(field, {
+        mode: 'duel', lang, answers, themeLang: state.deck,
+        handlers: {
+          menu: () => setMenu(true),
+          pass: () => move('pass'),
+          reject: () => { if (performance.now() < state.until) move('reject'); },
+          tile: (_, id) => choose(state.game.hand.find(card => card.id === id)),
+        },
+      });
+    } else if (previous) {
+      opts.theme = previous.theme !== g.theme;
+      if (event === 'play') {
+        const play = g.played.at(-1);
+        opts.fly = table.tileRect(play.card.id, play.player === other);
+      } else if (event === 'reject') {
+        opts.back = table.lastSlotRect();
+        opts.returned = side(previous.pending);
+      }
     }
-    const hand = h('div', 'online-hand');
-    for (const card of g.hand) {
-      const b = fillCard(lang, button('tile'), card);
-      b.onclick = () => choose(card);
-      b.disabled = g.locked;
-      hand.append(b);
+
+    const owner = side(g.pending);
+    const players = [
+      { hand: g.hand, score: g.scores[seat], pass: g.passes[seat] },
+      { count: g.opponentCount, score: g.scores[other], pass: g.passes[other] },
+    ];
+    const played = g.played.map(p => ({ ...p, player: side(p.player) }));
+    table.update({ phase: g.phase, round: g.round, theme: deck.themes[g.theme], players, played },
+      { owner, locked: g.locked }, opts);
+    if (owner === 1) table.startDrain(owner, WINDOW_MS, WINDOW_MS - g.remaining, false);
+    else table.clearDrain();
+
+    const words = state.mode === 'text' ? played : [];
+    const error = event === 'invalid' ? (draft ? t.error : t.stale) : '';
+    if (error) {
+      answers.replaceChildren(h('small', '', error));
+    } else if (!previous || answers.childElementCount !== words.length || answers.firstElementChild?.matches('small')) {
+      answers.replaceChildren(...words.map(play => {
+        const row = h('div');
+        row.append(h('small', '', play.player ? t.other : t.you), h('strong', '', play.word));
+        return row;
+      }));
     }
-    board.append(hand);
     submit.disabled = g.locked;
-    if (state.event === 'invalid') board.append(h('small', '', draft ? t.error : t.stale));
   }
 }

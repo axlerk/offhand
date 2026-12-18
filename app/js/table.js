@@ -18,11 +18,11 @@ function center(r) {
 function flip(el, fromRect, ms) {
   const a = center(fromRect);
   const b = center(el.getBoundingClientRect());
-  if (!b.w) return;
-  // Only the far seat has inverted axes.
+  if (!a.w || !b.w) return;
+  // Only the far player on a shared device has inverted axes.
   let x = a.x - b.x;
   let y = a.y - b.y;
-  if (el.closest('.seat.s1')) [x, y] = [-x, -y];
+  if (el.closest('.seat.s1:not(.remote)')) [x, y] = [-x, -y];
   anim(el, [
     { translate: x + 'px ' + y + 'px', scale: a.w / b.w },
     { translate: '0 0', scale: 1 },
@@ -33,10 +33,11 @@ function pointsWord(lang, n) {
   return points(lang, n).slice(String(n).length + 1);
 }
 
-// o: { mode: 'duel' | 'party', count, lang, handlers }
+// Online duels use the far prompt's space for answers and show only card backs.
 export function createTable(root, o) {
   const lang = o.lang;
   const duel = o.mode === 'duel';
+  const online = !!o.answers;
   const count = o.count;
   const hd = o.handlers;
   const tileEls = new Map(); // card id -> tile button
@@ -92,7 +93,10 @@ export function createTable(root, o) {
     const shelf = h('div', 'shelf');
     const seatEls = [0, 1].map((seat) => {
       const sec = h('section', 'seat s' + seat);
-      sec.setAttribute('aria-label', fill(lang.game.player, { n: seat + 1 }));
+      const remote = online && seat === 1;
+      if (remote) sec.classList.add('remote');
+      sec.setAttribute('aria-label', online ? (remote ? lang.online.other : lang.online.you)
+        : fill(lang.game.player, { n: seat + 1 }));
       const bar = h('div', 'bar');
       const main = h('div', 'barmain');
       const score = h('div', 'score');
@@ -100,27 +104,31 @@ export function createTable(root, o) {
       const word = h('span', 'word');
       score.append(num, word);
       const acts = h('div', 'acts');
-      const chal = rejectButton(() => hd.reject(seat));
-      chal.btn.hidden = true;
-      const pass = button('btn pass', lang.game.pass);
-      pass.setAttribute('aria-pressed', 'false');
-      bind(pass, () => hd.pass(seat));
-      acts.append(chal.btn, pass);
+      const chal = remote ? null : rejectButton(() => hd.reject(seat));
+      const pass = remote ? h('span', 'peer-status') : button('btn pass', lang.game.pass);
+      if (chal) {
+        chal.btn.hidden = true;
+        bind(pass, () => hd.pass(seat));
+        acts.append(chal.btn);
+      }
+      acts.append(pass);
       main.append(score, acts);
       const note = h('div', 'note');
       note.hidden = true;
       bar.append(main, note);
       const hand = h('div', 'hand');
+      if (remote) hand.setAttribute('role', 'img');
       sec.append(bar, hand);
       seats[seat] = { sec, bar, hand, num, word, chal, pass, note };
       return sec;
     });
-    const th1 = h('div', 'theme s1');
-    const th0 = h('div', 'theme s0');
-    themeEls = [th0, th1];
+    const prompt = h('div', 'theme s0');
+    themeEls = [prompt];
+    if (!online) themeEls.push(h('div', 'theme s1'));
+    if (o.themeLang) prompt.lang = o.themeLang;
     shelf.append(menuButton());
     slots = slotsInto(shelf);
-    el.append(seatEls[1], th1, shelf, th0, seatEls[0]);
+    el.append(seatEls[1], themeEls[1] || prompt, shelf, o.answers || prompt, seatEls[0]);
   } else {
     const top = h('div', 'ptop');
     const partyTheme = h('div', 'ptheme');
@@ -156,7 +164,7 @@ export function createTable(root, o) {
   }
 
   themeEls[0].setAttribute('aria-live', 'polite');
-  if (duel) themeEls[1].setAttribute('aria-hidden', 'true');
+  if (themeEls[1]) themeEls[1].setAttribute('aria-hidden', 'true');
 
   // ---------- Rendering ----------
   function makeTile(card, seat) {
@@ -181,6 +189,15 @@ export function createTable(root, o) {
   function renderHands(game, st) {
     const targets = duel ? seats.map((s) => s.hand) : rows.map((r) => r.hand);
     targets.forEach((hand, seat) => {
+      if (online && seat === 1) {
+        const count = game.players[seat].count;
+        if (count === hand.childElementCount) return;
+        hand.style.setProperty('--cards', count);
+        hand.setAttribute('aria-label', lang.online.cards + ': ' + count);
+        while (hand.childElementCount > count) hand.lastElementChild.remove();
+        while (hand.childElementCount < count) hand.append(h('div', 'tile back'));
+        return;
+      }
       const tiles = handEls(game, seat, st);
       const changedCount = tiles.length !== hand.childElementCount;
       if (changedCount) hand.style.setProperty('--cards', tiles.length);
@@ -262,8 +279,12 @@ export function createTable(root, o) {
         const p = game.players[seat];
         u.num.textContent = String(p.score);
         u.word.textContent = pointsWord(lang, p.score);
-        u.pass.textContent = p.pass ? lang.game.passWaiting : lang.game.pass;
         u.pass.classList.toggle('on', p.pass);
+        if (!u.chal) {
+          u.pass.textContent = p.pass ? lang.game.pass : fill(lang.cover.round, { n: game.round });
+          return;
+        }
+        u.pass.textContent = p.pass ? lang.game.passWaiting : lang.game.pass;
         u.pass.setAttribute('aria-pressed', p.pass ? 'true' : 'false');
         u.pass.disabled = !open || st.owner >= 0;
         u.chal.btn.hidden = !(st.owner >= 0 && seat !== st.owner);
@@ -277,7 +298,22 @@ export function createTable(root, o) {
     }
   }
 
-  // opts: { fly: DOMRect, back: {id, rect}, pop: id, theme: bool }
+  // The rejection message: on the owner's bar in a duel, in the bottom bar in a party.
+  function noteRejection(seat) {
+    const bar = duel ? seats[seat].bar : bottomEl;
+    const note = duel ? seats[seat].note : partyNote;
+    const key = duel ? seat : 0;
+    note.textContent = lang.game.rejected;
+    note.hidden = false;
+    bar.classList.add('noting');
+    clearTimeout(noteTimers[key]);
+    noteTimers[key] = setTimeout(() => {
+      note.hidden = true;
+      bar.classList.remove('noting');
+    }, NOTE_MS);
+  }
+
+  // A rejection appends the returned card and then the penalty, even for a hidden hand.
   function update(game, st, opts) {
     opts = opts || {};
     renderTheme(game, opts.theme);
@@ -288,16 +324,12 @@ export function createTable(root, o) {
       const target = slots[game.played.length - 1]?.querySelector('.sc');
       if (target) flip(target, opts.fly, FLY_MS);
     }
-    if (opts.back) {
-      const t = tileEls.get(opts.back.id);
-      if (t) flip(t, opts.back.rect, FLY_MS);
-    }
-    if (opts.pop) {
-      const t = tileEls.get(opts.pop);
-      if (t) {
-        anim(t, [{ scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1 }],
-          { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.3)', delay: 120, fill: 'backwards' });
-      }
+    if (opts.returned != null) {
+      noteRejection(opts.returned);
+      const penalty = (duel ? seats : rows)[opts.returned].hand.lastElementChild;
+      if (opts.back) flip(penalty.previousElementSibling, opts.back, FLY_MS);
+      anim(penalty, [{ scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1 }],
+        { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.3)', delay: 120, fill: 'backwards' });
     }
   }
 
@@ -309,8 +341,8 @@ export function createTable(root, o) {
   const api = {
     update,
     resetTiles: () => tileEls.clear(),
-    tileRect(id) {
-      const t = tileEls.get(id);
+    tileRect(id, remote = false) {
+      const t = remote ? seats[1].hand.lastElementChild : tileEls.get(id);
       return t ? t.getBoundingClientRect() : null;
     },
     lastSlotRect() {
@@ -332,20 +364,6 @@ export function createTable(root, o) {
     playDrain() { if (drain) drain.play(); },
     clearDrain() {
       if (drain) { drain.cancel(); drain = null; }
-    },
-    // The rejection message: on the owner's bar in a duel, in the bottom bar in a party.
-    note(seat) {
-      const bar = duel ? seats[seat].bar : bottomEl;
-      const note = duel ? seats[seat].note : partyNote;
-      const key = duel ? seat : 0;
-      note.textContent = lang.game.rejected;
-      note.hidden = false;
-      bar.classList.add('noting');
-      clearTimeout(noteTimers[key]);
-      noteTimers[key] = setTimeout(() => {
-        note.hidden = true;
-        bar.classList.remove('noting');
-      }, NOTE_MS);
     },
     destroy() {
       observer.disconnect();

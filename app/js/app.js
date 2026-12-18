@@ -1,7 +1,7 @@
 import { openOnline } from './online.js';
 import { lockedId, requestDeck } from './locked.js';
 // Offhand: the controller. Screens, saved game, the challenge window.
-import { createGame, seededRng } from './core.js';
+import { createGame, seededRng, WINDOW_MS } from './core.js';
 import { decks } from './decks/index.js';
 import { languages, pickLanguage } from './i18n/index.js';
 import { isLocalHost } from './dom.js';
@@ -9,8 +9,6 @@ import { createTable } from './table.js';
 import { coverScreen, setupScreen, rulesScreen, menuScreen, resultScreen } from './screens.js';
 import { openSlot, readLanguage, writeLanguage } from './store.js';
 import { runDebugState } from './debug.js';
-
-const WINDOW_MS = 4000;
 
 const lang = pickLanguage(navigator.languages, readLanguage());
 const params = new URLSearchParams(location.search);
@@ -337,8 +335,7 @@ function onReject(seat) {
   if (!r) return;
   closeWindow();
   S.locked = false;
-  commit({ back: rect ? { id: r.card.id, rect } : null, pop: r.penalty.id });
-  S.table.note(r.player);
+  commit({ back: rect, returned: r.player });
 }
 
 function onPass(seat) {

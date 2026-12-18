@@ -1,5 +1,18 @@
 # Audit
 
+## Shared online duel table, 2026-12-17
+
+- Online and local play use the same table, card flights, challenge animation and
+  rejection feedback. Only the opponent's hand size is sent. Both clients map
+  their own seat to the bottom of the table.
+- The browser suite checks the host and guest perspectives, card backs, both
+  directions of play and rejection, typed drafts, opponent passes and the
+  identity of the hand after closing the pause menu.
+- Checked two Chrome profiles against a local Worker in Russian, Spanish and
+  English. Tested an incoming reply during typing, a simulated 180px keyboard
+  viewport, a full spoken round and the next deal. Also checked rejection on
+  a shared device in duel and group modes. Physical iOS keyboards remain untested.
+
 ## Responsive sizing, 2026-12-17
 
 - Local play, dialogs and online play share a fluid root font size capped at

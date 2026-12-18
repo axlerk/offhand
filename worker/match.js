@@ -1,10 +1,10 @@
-import { createGame } from '../app/js/core.js';
+import { createGame, WINDOW_MS } from '../app/js/core.js';
 import { decks } from '../app/js/decks/index.js';
 
 export const onlineDecks = decks.map(deck => ({
   ...deck, themes: deck.themes.map((_, i) => String(i)),
 }));
-export const WINDOW_MS = 4000;
+export { WINDOW_MS };
 const initial = word => word.trim().normalize('NFC').toUpperCase().charAt(0)
   .replace('Ё', 'Е').replace(/[ÁÉÍÓÚÜ]/, c => c.normalize('NFD')[0]);
 

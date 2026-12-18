@@ -62,10 +62,12 @@
   // Exercise the normal online client against a private Room. Only the
   // transport is substituted, so no test can occupy the public lobby.
   Math.random = seededRng(24);
-  async function online(mode) {
+  async function online(mode, seat) {
     const doc = await load();
     const room = setup();
-    const host = room.connect();
+    let peer;
+    if (seat === 1) peer = await room.join();
+    const socket = room.connect();
     const get = selector => doc.querySelector(selector);
     const check = (ok, label) => {
       if (!ok) throw Error('online ' + mode + ': ' + label);
@@ -78,30 +80,37 @@
       static OPEN = 1;
       readyState = 1;
       constructor() {
-        host.send = data => this.onmessage({ data });
+        socket.send = data => this.onmessage({ data });
         queueMicrotask(() => this.onopen({ target: this }));
       }
       async send(data) {
-        await host.receive(data);
+        await socket.receive(data);
         joined.resolve();
       }
-      close() { host.exit(); }
+      close() { socket.exit(); }
     };
 
     doc.querySelectorAll('.cover .choice:not(.resume)')[2].click();
     await joined.promise;
-    check(get('.online .big')?.disabled, 'host must wait for opponent');
-    const peer = await room.join();
-    if (mode === 'text') {
+    if (seat === 0) {
+      check(get('.online .big')?.disabled, 'host must wait for opponent');
+      peer = await room.join();
       const select = get('.online-option:last-of-type select');
       select.value = mode;
       select.dispatchEvent(new Event('change'));
       await review('lobby');
+      get('.online .big').click();
+    } else {
+      check(!get('.online .big'), 'only the host can start');
+      await peer.act('start', { deck: peer.state.deck, mode });
     }
-    get('.online .big').click();
-    check(doc.querySelectorAll('.online-hand button').length === 5, 'starting hand');
+    const hand = get('.online .s0 .hand');
+    const backs = get('.online .remote .hand');
+    check(hand.querySelectorAll('button').length === 5, 'starting hand');
+    check(backs.childElementCount === 5 && !backs.textContent && !backs.querySelector('button'), 'hidden hand');
+    check(doc.querySelectorAll('.online .theme').length === 1 && doc.querySelectorAll('.online .slot').length === 3, 'shared table');
     await review(mode);
-    get('.online-hand button').click();
+    hand.firstElementChild.click();
     if (mode === 'text') {
       const input = get('.online-form input');
       const word = input.value + 'abc';
@@ -110,21 +119,35 @@
       check(input.value === word && input.offsetWidth, 'lost draft on rotation');
       // Simulate the space left above a landscape software keyboard.
       await checkInsets(doc, 'online keyboard', 852, 180, { t: 0, r: 59, b: 0, l: 59 });
-      check(input.offsetWidth && !get('.online-hand').offsetWidth, 'compact keyboard layout');
+      check(input.offsetWidth && !hand.offsetWidth && !get('.remote').offsetWidth, 'compact keyboard layout');
       get('.online-form button').click();
       check(peer.state.game.played[0]?.word === word, 'text delivery');
+      await checkInsets(doc, 'online submitted', ...insets[0]);
     }
-    check(peer.state.game.pending === 0, 'answer not received');
+    check(peer.state.game.pending === seat, 'answer not received');
+    check(get('.online .slot.o0 .sc') && hand.childElementCount === 4, 'own play');
     await peer.act('reject', { revision: peer.state.game.revision });
-    check(doc.querySelectorAll('.online-hand button').length === 6, 'penalty card');
-    get('.online-bar button').click();
+    check(hand.childElementCount === 6, 'penalty card');
+    check(hand.isConnected && !get('.online .sc'), 'rejected play');
+    await peer.act('pass', { revision: peer.state.game.revision });
+    check(get('.remote .peer-status.on'), 'opponent pass');
+    const card = peer.state.game.hand[0];
+    const answer = card.letter + 'xyz';
+    await peer.act('play', { revision: peer.state.game.revision, card: card.id, word: answer });
+    check(backs.childElementCount === 4 && get('.online .slot.o1 .sc'), 'opponent play');
+    if (mode === 'text') check(get('.online-answers strong').textContent === answer, 'incoming word');
+    const challenge = get('.online .chal');
+    check(!challenge.hidden && challenge.querySelector('.fill').getAnimations().length, 'challenge countdown');
+    challenge.click();
+    check(backs.childElementCount === 6 && !get('.online .sc'), 'opponent penalty');
+    get('.online .menubtn').click();
     check(peer.state.paused, 'pause');
     await review('menu');
     get('.menu-actions .on').click();
-    check(peer.state.ready && get('.online-hand'), 'resume');
+    check(peer.state.ready && hand.offsetWidth && hand === get('.online .s0 .hand'), 'resume');
   }
-  await online('voice');
-  await online('text');
+  await online('voice', 1);
+  await online('text', 0);
 
   // The home-screen viewport may end above the physical bottom edge.
   const duel = await load('duel-mid');
