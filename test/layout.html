@@ -116,6 +116,10 @@
     check(hand.querySelectorAll('button').length === 5, 'starting hand');
     check(backs.childElementCount === 5 && !backs.textContent && !backs.querySelector('button'), 'hidden hand');
     check(doc.querySelectorAll('.online .theme').length === 1 && doc.querySelectorAll('.online .slot').length === 3, 'shared table');
+    // Returning to the page sends a heartbeat. It must not surface as an error.
+    doc.dispatchEvent(new Event('visibilitychange'));
+    await paint();
+    check(!get('.online-answers small'), 'heartbeat shown as an error');
     await review(mode);
     hand.firstElementChild.click();
     if (mode === 'text') {

@@ -4,6 +4,21 @@ import { setup, version } from '../scripts/room-fixture.js';
 
 const settings = { deck: 'ru', mode: 'voice' };
 
+test('a heartbeat that reaches the room is answered and never read as a move', async () => {
+  const { connect, join } = setup();
+  const early = connect();
+  await early.act('ping');
+  assert.equal(early.pongs, 1);
+  assert.equal(early.readyState, 1);
+  const host = await join();
+  await join();
+  await host.act('start', settings);
+  const before = host.state;
+  await host.act('ping');
+  assert.equal(host.pongs, 1);
+  assert.equal(host.state, before);
+});
+
 test('lobby edits merge across seats and stop when the host starts', async () => {
   const { join } = setup();
   const host = await join(), guest = await join();

@@ -26,7 +26,11 @@ export function setup() {
       serializeAttachment(value) { this.info = structuredClone(value); },
       deserializeAttachment() { return structuredClone(this.info); },
       close(code) { this.code = code; this.readyState = 3; },
-      send(raw) { this.state = JSON.parse(raw); },
+      send(raw) {
+        const message = JSON.parse(raw);
+        if (message.type === 'pong') this.pongs = (this.pongs || 0) + 1;
+        else this.state = message;
+      },
       receive(raw) { return room.message(this, raw); },
       act(type, options) { return this.receive(JSON.stringify({ type, ...options })); },
       exit() { this.close(1000); room.disconnect(this); },

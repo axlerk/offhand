@@ -63,6 +63,9 @@ export class Room {
     let msg;
     try { msg = JSON.parse(raw); } catch { return ws.close(1007, 'JSON'); }
     if (!msg || typeof msg.type !== 'string') return ws.close(1008, 'Message');
+    // The runtime answers the client's heartbeat before it reaches the room.
+    // Answer one that gets through as well, so it is never read as a move.
+    if (msg.type === 'ping') return ws.send('{"type":"pong"}');
     if (!this.clients.has(ws)) {
       if (msg.type !== 'join' || typeof msg.token !== 'string' ||
           !/^[a-f0-9-]{36}$/.test(msg.token)) return ws.close(1008, 'Join');
