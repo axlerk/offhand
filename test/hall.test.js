@@ -4,19 +4,31 @@ import { setup, version } from '../scripts/room-fixture.js';
 
 const settings = { deck: 'ru', mode: 'voice' };
 
-test('a heartbeat that reaches the room is answered and never read as a move', async () => {
-  const { connect, join } = setup();
+test('fallback heartbeats renew joined seats only and never count as moves', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const { connect, join, wake, alarm } = setup();
   const early = connect();
   await early.act('ping');
   assert.equal(early.pongs, 1);
   assert.equal(early.readyState, 1);
   const host = await join();
-  await join();
+  const peer = await join();
   await host.act('start', settings);
   const before = host.state;
+  t.mock.timers.tick(50000);
+  await early.act('ping');
+  await peer.act('ping');
   await host.act('ping');
+  wake();
+  t.mock.timers.tick(10000);
+  alarm();
+  assert.equal(early.code, 4000);
+  assert.equal(host.readyState, 1);
   assert.equal(host.pongs, 1);
   assert.equal(host.state, before);
+  t.mock.timers.tick(50000);
+  alarm();
+  assert.equal(host.code, 4000);
 });
 
 test('lobby edits merge across seats and stop when the host starts', async () => {

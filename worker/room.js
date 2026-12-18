@@ -65,7 +65,14 @@ export class Room {
     if (!msg || typeof msg.type !== 'string') return ws.close(1008, 'Message');
     // The runtime answers the client's heartbeat before it reaches the room.
     // Answer one that gets through as well, so it is never read as a move.
-    if (msg.type === 'ping') return ws.send('{"type":"pong"}');
+    if (msg.type === 'ping') {
+      const info = this.clients.get(ws);
+      if (info) {
+        info.lastPing = Date.now();
+        ws.serializeAttachment(info);
+      }
+      return ws.send('{"type":"pong"}');
+    }
     if (!this.clients.has(ws)) {
       if (msg.type !== 'join' || typeof msg.token !== 'string' ||
           !/^[a-f0-9-]{36}$/.test(msg.token)) return ws.close(1008, 'Join');
@@ -203,7 +210,7 @@ export class Room {
     if (!info) return Infinity; // Already replaced or closed.
     // Only a completed join enables heartbeat renewal.
     const ping = info.token && this.ctx.getWebSocketAutoResponseTimestamp(ws);
-    return Math.max(info.joined, ping ? ping.getTime() : 0) + CHECK;
+    return Math.max(info.joined, info.lastPing || 0, ping ? ping.getTime() : 0) + CHECK;
   }
 
   // A single durable alarm covers the challenge window, dead connections and
