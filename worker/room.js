@@ -136,16 +136,21 @@ export class Room {
     const seat = this.tokens.indexOf(info.token);
     if (msg.type === 'quit' && (this.match || this.snapshot)) return this.reset();
     if (!this.match) {
-      if (seat !== 0 || this.snapshot) return;
-      if (msg.type === 'settings' && validDeck(msg.deck) && ['voice', 'text'].includes(msg.mode)) {
-        this.deck = msg.deck;
-        this.mode = msg.mode;
-      } else if (msg.type === 'start' && this.ready() &&
+      if (this.snapshot) return;
+      if (msg.type === 'settings') {
+        // Concurrent edits of different controls must not undo each other.
+        const { deck = this.deck, mode = this.mode } = msg;
+        if (!validDeck(deck) || !['voice', 'text'].includes(mode)) return;
+        if (deck === this.deck && mode === this.mode) return;
+        this.deck = deck;
+        this.mode = mode;
+      } else if (msg.type === 'start' && seat === 0 && this.ready() &&
                  msg.deck === this.deck && msg.mode === this.mode) {
         this.match = new Match(this.deck, this.mode, undefined, this.layout);
       } else return;
       return this.update(msg.type);
     }
+    if (msg.type === 'settings') return;
     if (msg.type === 'pause' && typeof msg.paused === 'boolean') {
       if (!!info.paused === msg.paused) return;
       info.paused = msg.paused;

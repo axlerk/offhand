@@ -95,13 +95,20 @@
     if (seat === 0) {
       check(get('.online .big')?.disabled, 'host must wait for opponent');
       peer = await room.join();
-      const select = get('.online-option:last-of-type select');
+      const select = get('select[name=mode]');
       select.value = mode;
       select.dispatchEvent(new Event('change'));
+      await peer.act('settings', { deck: 'es' });
+      check(get('select[name=deck]').value === 'es' && get('select[name=mode]').value === mode, 'host settings sync');
       await review('lobby');
       get('.online .big').click();
     } else {
       check(!get('.online .big'), 'only the host can start');
+      const deck = get('select[name=deck]');
+      check(!deck.disabled && !get('select[name=mode]').disabled, 'guest controls');
+      deck.value = 'en';
+      deck.dispatchEvent(new Event('change'));
+      check(peer.state.deck === 'en', 'guest settings sync');
       await peer.act('start', { deck: peer.state.deck, mode });
     }
     const hand = get('.online .s0 .hand');
@@ -138,8 +145,19 @@
     if (mode === 'text') check(get('.online-answers strong').textContent === answer, 'incoming word');
     const challenge = get('.online .chal');
     check(!challenge.hidden && challenge.querySelector('.fill').getAnimations().length, 'challenge countdown');
+    if (mode === 'text') {
+      hand.firstElementChild.click();
+      await checkInsets(doc, 'challenge above keyboard', 852, 180, { t: 0, r: 59, b: 0, l: 59 });
+      const button = challenge.getBoundingClientRect();
+      const input = get('.online-form input').getBoundingClientRect();
+      check(button.width && input.top - button.bottom >= 12, 'challenge too close to input');
+    }
     challenge.click();
     check(backs.childElementCount === 6 && !get('.online .sc'), 'opponent penalty');
+    if (mode === 'text') {
+      get('.online-form .quiet').click();
+      await checkInsets(doc, 'after keyboard', ...insets[0]);
+    }
     get('.online .menubtn').click();
     check(peer.state.paused, 'pause');
     await review('menu');

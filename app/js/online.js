@@ -174,10 +174,10 @@ export function openOnline(lang, deckId, onLeave) {
     mode.add(new Option(t.text, 'text'));
     deck.value = state.deck;
     mode.value = state.mode;
-    for (const [control, title] of [[deck, t.deck], [mode, t.mode]]) {
-      const label = h('label', 'online-option', title);
-      control.disabled = state.seat !== 0;
-      control.onchange = () => hall.send({ type: 'settings', deck: deck.value, mode: mode.value });
+    for (const [key, control] of [['deck', deck], ['mode', mode]]) {
+      const label = h('label', 'online-option', t[key]);
+      control.name = key;
+      control.onchange = () => hall.send({ type: 'settings', [key]: control.value });
       label.append(control);
       board.append(label);
     }

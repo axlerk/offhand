@@ -4,6 +4,29 @@ import { setup, version } from '../scripts/room-fixture.js';
 
 const settings = { deck: 'ru', mode: 'voice' };
 
+test('lobby edits merge across seats and stop when the host starts', async () => {
+  const { join } = setup();
+  const host = await join(), guest = await join();
+  await Promise.all([
+    host.act('settings', { mode: 'text' }),
+    guest.act('settings', { deck: 'es' }),
+  ]);
+  await guest.act('settings', { mode: 'invalid', deck: 'en' });
+  for (const ws of [host, guest]) {
+    assert.equal(ws.state.deck, 'es');
+    assert.equal(ws.state.mode, 'text');
+  }
+  await guest.act('settings', { mode: 'voice' });
+  await host.act('start', { deck: 'es', mode: 'text' });
+  assert.equal(host.state.game, undefined);
+  await host.act('start', { deck: 'es', mode: 'voice' });
+  await guest.act('settings', { deck: 'ru', mode: 'text' });
+  await host.act('pause', { paused: true });
+  assert.ok(guest.state.game);
+  assert.equal(guest.state.deck, 'es');
+  assert.equal(guest.state.mode, 'voice');
+});
+
 test('only compatible players occupy seats, the host starts and a replacement evicts the old socket', async () => {
   const { join, wake } = setup();
   assert.equal((await join(undefined, 'old')).code, 4004);
